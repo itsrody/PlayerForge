@@ -4593,3 +4593,25 @@ rate — below the noise scale the allocation series declines — and folding it
 would add a render-local cache for no measurable gain. No source change earned
 adoption. Battery receipt: one green full-battery run (277 rows, 0 skipped;
 111.1s).
+
+**Performance batch 6 — Media Session IPC wake audit (Nov 26 2026,
+user-directed batch order; check-only, one gate row added).** The candidate was
+cutting the steady `setPositionState` stream further by writing only on state
+changes and letting the OS surface interpolate. The Media Session API has no
+position getter and no native contract that follows the media element's clock,
+so dropping the periodic re-derive would trade a bounded ~1 IPC/s for unbounded
+drift after buffer stalls and engine rounding — the same read-direction
+impossibility the progress-drive review recorded. The bridge already ships the
+cheap shape: nine boundary/clock events share one `sync()`, a 1s quantum folds
+the 4Hz `timeupdate` stream to one browser-process write per second, duration,
+rate, seek, and pause bypass the quantum immediately, and the position object is
+pooled scratch; `volumechange` was already retired because neither consumer
+reads volume. The baseline trace measured two calls over three seconds, but a
+trace is not a gate, so the media case now arms a page-realm spy BEFORE bundle
+injection and asserts both halves: 2 steady position writes over a 3s play,
+one more immediately after a seek, and `playing`/`paused` playback-state writes
+at the boundaries. The row uses a generous upper bound (≤6 steady writes)
+against the 4Hz regression shape, so it trips a real wake regression without
+flaking on scheduler jitter. No source change earned adoption. Battery receipt:
+three consecutive all-green full-battery runs (278 rows, 0 skipped;
+115.3/115.7/115.5s).

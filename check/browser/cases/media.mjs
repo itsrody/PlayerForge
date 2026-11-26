@@ -1000,6 +1000,128 @@ export async function run({ session, baseUrl, boot }) {
     ms: null
   });
 
+  // Media Session IPC wake audit: the perf trace's two calls over three
+  // seconds was a measurement, not a gate. This row arms a page-realm spy
+  // BEFORE the bundle runs, so it sees the real claim's setPositionState and
+  // playbackState writes. The steady stream must stay near one IPC/s instead
+  // of following the 4Hz timeupdate clock, while a seek and a pause must
+  // still cross the boundary immediately.
+  const ipcBoot = await boot({
+    pre: function main() {
+      const ms = navigator.mediaSession;
+      const audit = { positions: [], playback: [] };
+      window.__pfMsAudit = audit;
+      if (!ms) return;
+      const originalSet = typeof ms.setPositionState === "function" ? ms.setPositionState.bind(ms) : null;
+      if (originalSet) {
+        Object.defineProperty(ms, "setPositionState", {
+          configurable: true,
+          writable: true,
+          value: function tracedSetPositionState(state) {
+            try {
+              audit.positions.push({
+                position: Number(state && state.position),
+                duration: Number(state && state.duration),
+                playbackRate: Number(state && state.playbackRate)
+              });
+            } catch {}
+            return originalSet(state);
+          }
+        });
+      }
+      let owner = ms;
+      let descriptor = null;
+      while (owner && !descriptor) {
+        descriptor = Object.getOwnPropertyDescriptor(owner, "playbackState");
+        owner = Object.getPrototypeOf(owner);
+      }
+      if (descriptor && (descriptor.get || descriptor.set)) {
+        const nativeGet = descriptor.get;
+        const nativeSet = descriptor.set;
+        let shadow = undefined;
+        if (nativeGet) {
+          try { shadow = nativeGet.call(ms); } catch {}
+        }
+        Object.defineProperty(ms, "playbackState", {
+          configurable: true,
+          get() {
+            if (nativeGet) {
+              try { return nativeGet.call(ms); } catch {}
+            }
+            return shadow;
+          },
+          set(value) {
+            try { audit.playback.push(value); } catch {}
+            shadow = value;
+            if (nativeSet) {
+              try { nativeSet.call(ms, value); } catch {}
+            }
+          }
+        });
+      }
+    }
+  });
+  const ipcReady = await session.waitFor(
+    `return (() => { const v = document.querySelector("#check-video"); return v && v.duration > 3 ? v.duration : false; })()`,
+    5000
+  ).then(() => true, () => false);
+  await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    if (!v) return;
+    v.pause();
+    if (Number.isFinite(v.duration) && v.duration > 3) v.currentTime = 0;
+  });
+  await sleep(250);
+  await session.eval(function main() {
+    const audit = window.__pfMsAudit;
+    if (!audit) return;
+    audit.positions.length = 0;
+    audit.playback.length = 0;
+  });
+  await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    if (v) v.play().catch(() => {});
+  });
+  await sleep(3000);
+  const ipcSteady = await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    const audit = window.__pfMsAudit;
+    return {
+      positions: audit ? audit.positions.length : -1,
+      playback: audit ? audit.playback.slice() : [],
+      time: v ? v.currentTime : -1
+    };
+  });
+  await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    if (!v || !Number.isFinite(v.duration)) return;
+    v.currentTime = Math.min(v.duration - 1, v.currentTime + 2);
+  });
+  await sleep(250);
+  const ipcSeeked = await session.eval(function main() {
+    const audit = window.__pfMsAudit;
+    return audit ? audit.positions.length : -1;
+  });
+  await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    if (v) v.pause();
+  });
+  await sleep(150);
+  const ipcFinal = await session.eval(function main() {
+    const audit = window.__pfMsAudit;
+    return audit
+      ? { positions: audit.positions.slice(), playback: audit.playback.slice() }
+      : { positions: [], playback: [] };
+  });
+  rows.push({
+    name: "Media Session IPC wake: steady writes stay near 1/s while seek and pause cross immediately",
+    status: ipcBoot.shellHost && ipcReady && ipcSteady.positions >= 1 && ipcSteady.positions <= 6
+      && ipcSteady.time > 0.5 && ipcSeeked > ipcSteady.positions
+      && ipcFinal.playback.includes("playing") && ipcFinal.playback.includes("paused") ? "pass" : "fail",
+    note: JSON.stringify({ steady: ipcSteady, afterSeekCalls: ipcSeeked, final: ipcFinal }),
+    ms: null
+  });
+
   // Hostile pre-define: a page that defines our shell-host tag before the
   // bundle evaluates (reachable only for managers/harness ceremonies - the
   // shipped document-start eval precedes every page script). The tag ladder
