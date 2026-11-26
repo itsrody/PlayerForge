@@ -4519,3 +4519,24 @@ and restore, and a live `object-fit`/transform fill cycle whose derived width
 changes and returns. No counted census vocabulary moved. Battery receipt:
 three consecutive all-green full-battery runs (277 rows, 0 skipped;
 111.1/110.7/110.5s).
+
+**Performance batch 2 — host-page mutation tax (Nov 26 2026, user-directed
+batch order; record-only).** The candidate was the two metadata witnesses in
+media.js: fold the document-title observer and the video `poster` observer
+into the shared `onDomMutations` feed and drop two per-claim observers. The
+feed is deliberately narrow — one document-level MutationObserver with
+`childList`/`subtree` only — because it serves discovery and the iframe
+registry on every host page. Title changes arrive as `characterData` on a
+`<title>` text node (sometimes as a childList swap), and poster changes arrive
+as an `attributeFilter: ["poster"]` record on the video; joining the feed
+therefore means widening the ONE shared observer to `characterData` and
+attributes for every subscriber, turning a previously silent host-churn
+class into a coalesced batch that all feed consumers re-walk. It also moves
+the OS-metadata refresh behind the feed's `yield_` boundary and its hidden-tab
+park, where a now-playing title/poster update would wait for visibility
+instead of refreshing when the OS surface is shown. The two narrowly filtered
+observers cost nothing on unrelated host churn (the shell-plane substrate's
+filter-locality axis measured zero wakes over 400k unrelated writes) and are
+disposed with the MediaSession claim's signal; the fingerprint compare keeps
+the actual IPC at one per real change. No source change earned adoption.
+Battery receipt: one green full-battery run (277 rows, 0 skipped; 110.9s).
