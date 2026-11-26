@@ -25,7 +25,10 @@ export async function run({ session, baseUrl }) {
   const probe = await session.eval(async (url) => {
     const { postTask, yield_, delay, debounce } = await import(url);
     const results = {};
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // The probe body serializes into the page realm, so the wait helper stays
+    // self-contained here; the executor uses a block so its timer handle is
+    // never mistaken for a Promise return value.
+    const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
     // Capture unhandled rejections: the façade swallows the task rejection -
     // every teardown abort must stay off the page error surface.
@@ -34,14 +37,14 @@ export async function run({ session, baseUrl }) {
 
     let fired = false;
     postTask(() => { fired = true; });
-    await new Promise((r) => setTimeout(r, 10));
+    await wait(10);
     results.fires = fired === true;
 
     // Cancel: a pending delayed task aborted before its window never lands.
     let late = false;
     const cancel = postTask(() => { late = true; }, { delay: 400 });
     cancel.abort();
-    await new Promise((r) => setTimeout(r, 20));
+    await wait(20);
     results.cancel = late === false;
 
     // Owner-signal teardown: abort mid-window lands the pending task and
@@ -50,7 +53,7 @@ export async function run({ session, baseUrl }) {
     const ac = new AbortController();
     postTask(() => { doomed = true; }, { delay: 400, signal: ac.signal });
     ac.abort();
-    await new Promise((r) => setTimeout(r, 20));
+    await wait(20);
     results.ownerAbort = doomed === false;
 
     // Already-aborted owner signal: dead handle, no scheduling, no throw.
@@ -58,7 +61,7 @@ export async function run({ session, baseUrl }) {
     dead.abort();
     let schedNoop = true;
     postTask(() => { schedNoop = false; }, { signal: dead.signal });
-    await new Promise((r) => setTimeout(r, 10));
+    await wait(10);
     results.deadHandle = schedNoop === true;
 
     // The two-controller fence: the yield guard's own-aborted-task context
@@ -101,10 +104,10 @@ export async function run({ session, baseUrl }) {
     let timerFired = false;
     const cancelDelay = delay(() => { timerFired = true; }, 10);
     cancelDelay();
-    await new Promise((r) => setTimeout(r, 30));
+    await wait(30);
     results.delayCancel = timerFired === false;
     delay(() => { timerFired = true; }, 10);
-    await new Promise((r) => setTimeout(r, 30));
+    await wait(30);
     results.delayFires = timerFired === true;
 
     // debounce: trailing args win, cancel drops, flush commits now.
@@ -112,11 +115,11 @@ export async function run({ session, baseUrl }) {
     const debounced = debounce((x) => { got.push(x); }, 5);
     debounced(1);
     debounced(2);
-    await new Promise((r) => setTimeout(r, 30));
+    await wait(30);
     results.debounceTrailing = got.join(",") === "2";
     debounced(3);
     debounced.cancel();
-    await new Promise((r) => setTimeout(r, 30));
+    await wait(30);
     results.debounceCancel = got.join(",") === "2";
     debounced(4);
     debounced.flush();
@@ -133,7 +136,7 @@ export async function run({ session, baseUrl }) {
     // Give any stray rejection a beat, then freeze the recorder and the
     // guard landing: the recovery rides microtasks behind the task promise's
     // abort rejection, so both must be read after settling, not inline.
-    await new Promise((r) => setTimeout(r, 40));
+    await wait(40);
     results.unhandled = unhandled.slice(0, 4);
     results.guardLands = landedDirect === "guard-landed";
     return results;
