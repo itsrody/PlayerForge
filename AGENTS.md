@@ -4319,6 +4319,55 @@ vocabulary moved (the one try/catch moved with `boxAtLeast` — count
 unchanged). Battery receipt: three consecutive all-green full-battery
 runs (265 rows each; 105.9/106.0/106.1s).
 
+**The native-helper loop batch (Nov 26 2026, user direction "explore a batch
+to replace all js loops with firefox' native helpers"; post-`8d82fee`,
+record-only, audit-clean).** The prior catalogs priced the tree's loops from
+the JS side (saturation, C++-operators-first, loop-body walk, wave-2 callback
+tax, delegation); this batch reopened the question on the current fleet engine
+with a fresh whole-tree inventory and a live floor probe. The Firefox 161
+release notes carry **no JavaScript changes** — the floor's operator ledger is
+the same one the 159/160 records priced — so the probe re-witnessed the ledger
+instead of chasing a new surface. Artifacts:
+`check/.tmp/native-loops-inventory.mjs` + `native-loops-inventory.json` (a
+comment-stripped per-module census: **127 explicit loops, 50 callback-helper
+sites, zero generators** across 23 modules; `scheduler.yield()` is the native
+scheduler call, not a generator) and `check/.tmp/native-loops-floor-probe.mjs`
++ `native-loops-floor-report.json` (seven axes, all green), both uncommitted
+per sweep convention.
+
+The inventory reconciled every site against its standing record: **already
+native** — `entry.js`'s one `AD_HOST_RE` alternation (`RegExp.escape`-derived
+from the two source tables), `detection.js`'s `closest(ANCHOR_PROBE)` primary
+walk plus per-record `matches()` tie loop, `forgevtt.js`'s single-exec timing
+twin and packed-key comparator-free sort, module-init derived tables, the
+DOM-query and observer feeds; **recorded declines** — the Levenshtein/`hashEntry`
+walks (no in-realm native), the attr-walk `for...in` + `Object.hasOwn` shape,
+the pooled render/pool teardown loops, the early-exit scans whose callback form
+adds a closure without removing work, the `runSteps`/`Scope.dispose` order
+engines, and the two remaining comparator sorts. The one new axis the earlier
+catalogs never measured directly — **iterator helpers** — came back negative:
+on 500k rows over 20 passes, the index loop reads ~1ns/element, `for...of`
+~2ns (quantized), `filter().map().reduce()` ~5ns (51ms raw), and
+`Iterator.from().filter().map().reduce()` ~15ns (146ms raw), all parity-true;
+the helper chain is a wrapper-and-allocation engine, not a replacement for the
+tree's scalar walks. The other floor readings re-derived the standing verdicts:
+numeric all-miss `findLastIndex` ~0–1ns/element against a ~1ns manual walk
+(the callback tax is zero, so the decline rests on shape, not cost); the
+suffix alternation ~10ns/host against the 83ns/host `some()` loop (parity true
+over the anchor traps — already adopted in `entry.js`); `for...in` +
+`Object.hasOwn` 22ns/row against `Object.entries` 73ns/row (the measured attr
+shape stands); `Object.groupBy` hostile keys stay own data properties on a
+null-prototype result; and the packed `Float64Array` sort stays parity-exact at
+38ns/record against 57ns for the comparator form. The two comparator sorts
+still in `src` are not the adopted shape: `subtitles.js`'s `#applyBase` ties by
+`end`, which the input-index pack cannot express without a second key past the
+float64 integer budget, and `resume.js`'s `#enforceBounds` runs at 0.1Hz on
+epoch-millisecond stamps where a packed key overflows float64 precision and a
+copy verb buys nothing. No counted census vocabulary moved and no source change
+earned adoption; the Native-first bar is audit-clean at this HEAD.
+
+Battery receipt: one green full-battery run (265 rows, 0 skipped, 106.2s).
+
 The series'
 record-only commits changed
 AGENTS.md alone; every src-touching pass proved
