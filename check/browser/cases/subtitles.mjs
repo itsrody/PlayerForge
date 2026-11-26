@@ -27,8 +27,12 @@ import { sleep } from "../../lib/driver.mjs";
  * pins the ingest-ownership law on the floor: the track never enters the
  * video's native track list (textTracks.length is 0 while a cue slot is
  * visible), so a hostile host has nothing of ours to list, restyle, or
- * mode-flip - the surface the feature deliberately leaves it. The last two
- * rows machine the surfaces the original case never touched: the panel's
+ * mode-flip - the surface the feature deliberately leaves it. The picture
+ * derive is now cached: one row counts steady frame reads (zero re-derives
+ * while frames present), one invalidates on a stage widen then counts the
+ * settled window, and one drives a live transform/object-fit fill cycle so
+ * the compositor latch and its release edge re-derive without a resize.
+ * The last two rows machine the surfaces the original case never touched: the panel's
  * V-stepper commit re-anchors the running slot this frame (the no-arg
  * render birth defect never landed a placement override pre-fix), and a
  * track over the retired worker's threshold (512KiB) drains through the
@@ -159,6 +163,70 @@ export async function run({ session, boot }) {
     ms: null
   });
 
+  const steady = await session.evalAsync(function main(done) {
+    const video = document.querySelector("#check-video");
+    const layer = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-cue-layer");
+    if (!video || !layer) {
+      done({ ok: false, why: "no video or cue layer to instrument" });
+      return;
+    }
+    const layerOwn = Object.prototype.hasOwnProperty.call(layer, "getBoundingClientRect");
+    const videoOwn = Object.prototype.hasOwnProperty.call(video, "getBoundingClientRect");
+    const layerOrig = layer.getBoundingClientRect;
+    const videoOrig = video.getBoundingClientRect;
+    let reads = 0;
+    layer.getBoundingClientRect = function spy() { reads++; return layerOrig.call(this); };
+    video.getBoundingClientRect = function spy() { reads++; return videoOrig.call(this); };
+    let frames = 0;
+    let frameId = 0;
+    const frame = () => { frames++; frameId = video.requestVideoFrameCallback(frame); };
+    frameId = video.requestVideoFrameCallback(frame);
+    try {
+      const playing = video.play();
+      if (playing && playing.catch) {
+        playing.catch(() => {});
+      }
+    } catch (_) {
+      // The row's frame counter decides whether the crank actually ran.
+    }
+    video.currentTime = 1;
+    const finish = () => {
+      video.cancelVideoFrameCallback(frameId);
+      if (layerOwn) {
+        layer.getBoundingClientRect = layerOrig;
+      } else {
+        delete layer.getBoundingClientRect;
+      }
+      if (videoOwn) {
+        video.getBoundingClientRect = videoOrig;
+      } else {
+        delete video.getBoundingClientRect;
+      }
+      const slot = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-cue:not([hidden])");
+      done({
+        ok: true,
+        reads,
+        frames,
+        paused: video.paused,
+        slotVisible: !!slot
+      });
+    };
+    setTimeout(() => {
+      reads = 0;
+      frames = 0;
+      setTimeout(finish, 700);
+    }, 250);
+  });
+  rows.push({
+    name: "steady cue frames reuse the derived picture geometry",
+    status: steady.ok === true && steady.slotVisible === true && steady.paused === false
+      && steady.frames >= 5 && steady.reads <= 2 ? "pass" : "fail",
+    note: steady.ok === true
+      ? `reads=${steady.reads} across ${steady.frames} presented frames (paused=${steady.paused}, slot=${steady.slotVisible})`
+      : steady.why ?? null,
+    ms: null
+  });
+
   // The re-anchor: the fill box moves (stage resize -> container RO -> the
   // ReferenceBox tick feeds the running renderer), so the running slots move
   // WITHOUT a cue change. The VIDEO ELEMENT itself widens to 1100 (its box
@@ -191,6 +259,158 @@ export async function run({ session, boot }) {
       && Math.abs(parseFloat(readResized?.maxWidth ?? "x") - 880) < 1.5
       ? "pass" : "fail",
     note: JSON.stringify(readResized) + " (expected top=616.5625px left=550px maxWidth=880px)",
+    ms: null
+  });
+
+  const resizeReuse = await session.evalAsync(function main(done) {
+    const video = document.querySelector("#check-video");
+    const layer = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-cue-layer");
+    const stage = document.querySelector(".plyr");
+    const slot = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-cue:not([hidden])");
+    if (!video || !layer || !stage || !slot) {
+      done({ ok: false, why: "missing video, layer, stage, or visible slot" });
+      return;
+    }
+    const layerOwn = Object.prototype.hasOwnProperty.call(layer, "getBoundingClientRect");
+    const videoOwn = Object.prototype.hasOwnProperty.call(video, "getBoundingClientRect");
+    const layerOrig = layer.getBoundingClientRect;
+    const videoOrig = video.getBoundingClientRect;
+    let reads = 0;
+    layer.getBoundingClientRect = function spy() { reads++; return layerOrig.call(this); };
+    video.getBoundingClientRect = function spy() { reads++; return videoOrig.call(this); };
+    const left = () => parseFloat(getComputedStyle(slot).left);
+    const baseline = left();
+    let frames = 0;
+    let frameId = 0;
+    const frame = () => { frames++; frameId = video.requestVideoFrameCallback(frame); };
+    frameId = video.requestVideoFrameCallback(frame);
+    const restore = () => {
+      video.cancelVideoFrameCallback(frameId);
+      if (layerOwn) {
+        layer.getBoundingClientRect = layerOrig;
+      } else {
+        delete layer.getBoundingClientRect;
+      }
+      if (videoOwn) {
+        video.getBoundingClientRect = videoOrig;
+      } else {
+        delete video.getBoundingClientRect;
+      }
+    };
+    stage.style.width = "1120px";
+    video.style.width = "1120px";
+    const waitDeadline = Date.now() + 4000;
+    const waitWiden = setInterval(() => {
+      const widened = left();
+      if (Number.isFinite(widened) && widened > baseline + 5) {
+        clearInterval(waitWiden);
+        setTimeout(() => {
+          reads = 0;
+          frames = 0;
+          setTimeout(() => {
+            const steadyReads = reads;
+            const steadyFrames = frames;
+            stage.style.width = "1100px";
+            video.style.width = "1100px";
+            const restoreDeadline = Date.now() + 4000;
+            const waitRestore = setInterval(() => {
+              const restored = left();
+              if ((Number.isFinite(restored) && Math.abs(restored - baseline) < 1.5)
+                || Date.now() > restoreDeadline) {
+                clearInterval(waitRestore);
+                restore();
+                done({
+                  ok: true,
+                  baseline,
+                  widened,
+                  restored,
+                  steadyReads,
+                  steadyFrames
+                });
+              }
+            }, 50);
+          }, 700);
+        }, 250);
+      } else if (Date.now() > waitDeadline) {
+        clearInterval(waitWiden);
+        restore();
+        done({ ok: false, why: `stage widen never re-anchored; baseline=${baseline} last=${widened}` });
+      }
+    }, 50);
+  });
+  rows.push({
+    name: "resize invalidates the picture cache once, then steady frames reuse it",
+    status: resizeReuse.ok === true
+      && Number.isFinite(resizeReuse.widened) && resizeReuse.widened > resizeReuse.baseline + 5
+      && resizeReuse.steadyFrames >= 5 && resizeReuse.steadyReads <= 2
+      && Number.isFinite(resizeReuse.restored) && Math.abs(resizeReuse.restored - resizeReuse.baseline) < 1.5
+      ? "pass" : "fail",
+    note: resizeReuse.ok === true
+      ? `baseline=${resizeReuse.baseline} widened=${resizeReuse.widened} steadyReads=${resizeReuse.steadyReads}/${resizeReuse.steadyFrames} frames restored=${resizeReuse.restored}`
+      : resizeReuse.why ?? null,
+    ms: null
+  });
+
+  const fillShape = await session.evalAsync(function main(done) {
+    const video = document.querySelector("#check-video");
+    const slot = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-cue:not([hidden])");
+    if (!video || !slot) {
+      done({ ok: false, why: "missing video or visible slot" });
+      return;
+    }
+    const read = () => {
+      const cs = getComputedStyle(slot);
+      return { left: parseFloat(cs.left), maxWidth: parseFloat(cs.maxWidth) };
+    };
+    const baseline = read();
+    video.style.willChange = "transform";
+    video.style.objectFit = "none";
+    const enter = video.animate(
+      [{ transform: video.style.transform || "none" }, { transform: "scale(0.8)" }],
+      { duration: 350, easing: "linear", fill: "both" }
+    );
+    const fail = (why) => {
+      enter.cancel();
+      video.style.transform = "";
+      video.style.willChange = "";
+      video.style.objectFit = "";
+      done({ ok: false, why });
+    };
+    void enter.finished.then(() => {
+      video.style.transform = "scale(0.8)";
+      enter.cancel();
+      video.style.willChange = "";
+      setTimeout(() => {
+        const scaled = read();
+        video.style.willChange = "transform";
+        const exit = video.animate(
+          [{ transform: "scale(0.8)" }, { transform: "none" }],
+          { duration: 350, easing: "linear", fill: "both" }
+        );
+        void exit.finished.then(() => {
+          video.style.transform = "";
+          exit.cancel();
+          video.style.willChange = "";
+          video.style.objectFit = "";
+          setTimeout(() => {
+            done({ ok: true, baseline, scaled, restored: read(), paused: video.paused });
+          }, 250);
+        }).catch(() => fail("release animation rejected"));
+      }, 250);
+    }).catch(() => fail("fill animation rejected"));
+  });
+  rows.push({
+    name: "transform/object-fit changes drive the cache through the fill release",
+    status: fillShape.ok === true && fillShape.paused === false
+      && Number.isFinite(fillShape.scaled?.left)
+      && Number.isFinite(fillShape.scaled?.maxWidth)
+      && fillShape.scaled.maxWidth < fillShape.baseline.maxWidth / 2
+      && Math.abs(fillShape.restored?.left - fillShape.baseline?.left) < 2
+      && Math.abs(fillShape.restored?.maxWidth - fillShape.baseline?.maxWidth) < 2
+      ? "pass" : "fail",
+    note: fillShape.ok === true
+      ? `baseline=${JSON.stringify(fillShape.baseline)} scaled=${JSON.stringify(fillShape.scaled)} restored=${JSON.stringify(fillShape.restored)} paused=${fillShape.paused}`
+      : fillShape.why ?? null,
     ms: null
   });
 

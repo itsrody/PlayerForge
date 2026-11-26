@@ -4496,3 +4496,26 @@ exactly one shell. Those numbers are the before-picture for the later batches;
 no src vocabulary or census row moved. Battery receipt: one green full run
 on the unchanged tree (274 rows, 0 skipped) plus a working `check:perf`
 trace.
+
+**Performance batch 1 — cache the subtitle picture derive (Nov 26 2026,
+user-directed batch order; src — subtitles.js + the subtitles browser case).**
+The baseline's ingest/render costs were already budgeted; the per-render
+geometry path was the one steady frame cost still paying two
+`getBoundingClientRect()` reads and one `getComputedStyle()` for every
+presented frame. `ForgeTrack#currentPicture` now caches the derived answer —
+including a cached `null`, distinguished from "never derived" — and the
+existing invalidation arms (ReferenceBox tick, video RO, `resize`,
+`loadedmetadata`) only flip a dirty bit; the next render reads once and
+steady frames reuse it. The applied-picture compare now bumps its sequence on
+a truthy→null transition too, so unreadable geometry returns the slot to the
+layer-relative resolution instead of leaving stale anchored px. A compositor
+transform in flight has no inline-style signal, so the owner's
+`will-change: transform` latch forces per-render derives while active and one
+final static derive on release; inline `transform`/`object-fit` shape reads
+catch page or shell fills the observer set cannot witness, without growing a
+manual observer. Three subtitles rows pin the contract: zero GBCR reads over
+~18 presented frames, one invalidate-then-reuse window across a stage widen
+and restore, and a live `object-fit`/transform fill cycle whose derived width
+changes and returns. No counted census vocabulary moved. Battery receipt:
+three consecutive all-green full-battery runs (277 rows, 0 skipped;
+111.1/110.7/110.5s).

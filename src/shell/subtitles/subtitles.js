@@ -161,7 +161,13 @@ function shiftTime(time, offset) {
  * scroll); no duplicate fs/RO/orientation/scroll of ours. Video-relative marks -
  * the video's own box moving inside an unmoved stage, and its intrinsic
  * size changing - are this class's own RO + the media element's resize
- * event, both signal-scoped.
+ * event, both signal-scoped. The derive is cached across those ticks: an
+ * invalidation marks it dirty and the next render reads once; steady
+ * presented frames reuse the last answer without two GBCRs and a
+ * getComputedStyle per cue render. A WAAPI transform in flight has no
+ * inline-style signal while the compositor owns the rendered box, so the
+ * owner's `will-change: transform` latch keeps the cache live per render and
+ * the release edge forces one final static derive.
  */
 export class ForgeTrack {
   #cueLayer;
@@ -205,12 +211,25 @@ export class ForgeTrack {
    *  a stepper). Applied per render, so a change re-lays active slots. */
   #lineOverride = null;
   #positionOverride = null;
-  /** The displayed picture in layer coordinates, re-derived per render. A
-   *  sequence bump (only when the rect actually moves) is what the per-slot
-   *  dirty checks test, so a still picture stays allocation-free on the
-   *  steady path. */
+  /** Last APPLIED picture in layer coordinates. A sequence bump (only when
+   *  the rect actually changes, null included) is what the per-slot dirty
+   *  checks test, so a still picture stays allocation-free on the steady
+   *  path. `#pictureCache` holds the last DERIVE, with `#pictureCached`
+   *  distinguishing a cached null from "never derived"; invalidation flips
+   *  only the dirty flag, so a geometry tick re-reads once and steady frames
+   *  reuse the answer. */
   #picture = null;
   #pictureSeq = 0;
+  #pictureCache = null;
+  #pictureCached = false;
+  #pictureDirty = true;
+  /** Inline shape reads are cheap and cover what the observer set cannot:
+   *  a host or the shell's fill ease changing object-fit/transform. The
+   *  `will-change` latch is the in-flight compositor signal, and its release
+   *  edge buys one final static derive after the animation commits. */
+  #liveTransform = false;
+  #lastTransform = "";
+  #lastObjectFit = "";
   /** The crank handle shape bound at construction so destroy cancels one
    *  pending frame deterministically. The callback receives the presented
    *  frame's metadata: mediaTime IS the timeline the cue relation means. */
@@ -268,14 +287,24 @@ export class ForgeTrack {
     // resizing the element inside a constant container) and its intrinsic
     // size (the media element's own resize signal + the first metadata
     // moment the picture math can finally see an aspect).
-    reference?.subscribe(() => this.#schedule(), { signal: this.#scope.signal });
+    reference?.subscribe(() => {
+      this.#pictureDirty = true;
+      this.#schedule();
+    }, { signal: this.#scope.signal });
     const videoRo = new ResizeObserver(() => {
+      this.#pictureDirty = true;
       this.#schedule();
     });
     videoRo.observe(video);
     this.#scope.defer(() => videoRo.disconnect());
-    video.addEventListener("resize", () => this.#schedule(), { signal: this.#scope.signal, passive: true });
-    video.addEventListener("loadedmetadata", () => this.#schedule(), { signal: this.#scope.signal });
+    video.addEventListener("resize", () => {
+      this.#pictureDirty = true;
+      this.#schedule();
+    }, { signal: this.#scope.signal, passive: true });
+    video.addEventListener("loadedmetadata", () => {
+      this.#pictureDirty = true;
+      this.#schedule();
+    }, { signal: this.#scope.signal });
     // The paused-seek cliff: whether a paused engine re-presents on seek is
     // unowned platform behavior - the presented-frame crank cannot promise
     // the cue refresh there. This event rider closes it both ways: fires on
@@ -433,19 +462,50 @@ export class ForgeTrack {
     this.#armLoop();
   }
 
+  /**
+   * The picture answer for this render. Invalidations only mark the cache
+   * dirty; two rect reads and one computed-style read happen on the next
+   * derive, never on a steady presented frame. Inline transform/object-fit
+   * shape reads are scalar and catch page or shell writes the observer set
+   * has no signal for.
+   */
+  #currentPicture() {
+    const video = this.#video;
+    if (video) {
+      const style = video.style;
+      const live = style.willChange === "transform";
+      const transform = style.transform;
+      const fit = style.objectFit;
+      if (live || this.#liveTransform || transform !== this.#lastTransform
+        || fit !== this.#lastObjectFit) {
+        this.#pictureDirty = true;
+      }
+      this.#liveTransform = live;
+      this.#lastTransform = transform;
+      this.#lastObjectFit = fit;
+    }
+    if (!this.#pictureDirty && this.#pictureCached) {
+      return this.#pictureCache;
+    }
+    const picture = this.#derivePicture();
+    this.#pictureCache = picture;
+    this.#pictureCached = true;
+    this.#pictureDirty = false;
+    return picture;
+  }
+
   #render(active) {
     if (this.#scope.disposed || !this.#cueLayer || !this.#onScreen) {
       return;
     }
     const count = Math.min(active.length, MAX_SLOTS);
-    const picture = this.#derivePicture();
-    if (picture) {
-      const prevBox = this.#picture;
-      if (!prevBox || prevBox.x !== picture.x || prevBox.y !== picture.y
-        || prevBox.width !== picture.width || prevBox.height !== picture.height) {
-        this.#pictureSeq++;
-        this.#picture = picture;
-      }
+    const picture = this.#currentPicture();
+    const prevBox = this.#picture;
+    if ((picture && (!prevBox || prevBox.x !== picture.x || prevBox.y !== picture.y
+      || prevBox.width !== picture.width || prevBox.height !== picture.height))
+      || (!picture && prevBox)) {
+      this.#pictureSeq++;
+      this.#picture = picture;
     }
     for (let i = 0; i < count; i++) {
       const slot = this.#slots[i];
@@ -523,8 +583,9 @@ export class ForgeTrack {
    * The displayed video picture in the cue layer's coordinate space, or
    * null when the geometry cannot be read honestly (zero rects - the
    * layer-relative resolution stands; see the class docstring). Both rects
-   * are read in the same pass (GBCR viewport coords, each fresh per call),
-   * so the deltas are truthfully reported whatever the ancestors carry.
+   * are read in the same pass (GBCR viewport coords, fresh at each
+   * invalidation), so the deltas are truthfully reported whatever the
+   * ancestors carry; #currentPicture caches that pass across steady frames.
    * Their mapping onto layer-local px writes is transform-shaped: it is
    * exact under an ancestor TRANSLATE (the deltas cancel), while an
    * ancestor SCALE re-scales the same write on the way out (delta error
