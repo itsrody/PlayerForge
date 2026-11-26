@@ -4558,3 +4558,21 @@ the full discovery tap is downgraded to the cheap media-event tap, and it is
 re-armed only on the registry-empty edge; the removal watch is one per live
 shell, not per candidate seen. No source change earned adoption.
 Battery receipt: one green full-battery run (277 rows, 0 skipped; 111.0s).
+
+**Performance batch 4 — echo/merge storm (Nov 26 2026, user-directed batch
+order; record-only).** The candidate was coalescing the GM storage echo planes:
+debounce the config live-reload fan-out and batch the resume tracker's foreign
+doc merges. Both would change semantics where the product depends on the echo
+being immediate. `watchStorageKey` already filters own writes in one place, and
+the settings cache re-reads the schema and emits only when a coerced value
+actually changed; a debounce would delay the live hotkey/debug reach the frames
+and gm cases pin and could land a stale final value. Resume's four-field disk
+echo fingerprint skips only the provably-identical own write with an
+allocation-free numeric scan; every other doc takes the full merge because LWW
+updates AND foreign removals are both carried by the doc, so a newest-doc-only
+shortcut would resurrect a history entry deleted in another tab. The merge
+itself mutates in place, rebuilds entries only on structural changes, and keeps
+lookup/sorted caches keyed to the change class. The standing robustness rows
+already price the real floor: 1000 echo cycles inside 400ms and 400 remote
+adoption merges inside 800ms. No source change earned adoption.
+Battery receipt: one green full-battery run (277 rows, 0 skipped; 110.9s).
