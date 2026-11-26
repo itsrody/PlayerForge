@@ -4458,3 +4458,19 @@ Verdict: no source or check change earned adoption; the Native-first law
 ledger and hotpath tripwires are untouched. One green full-battery run
 (271 rows, 0 skipped, 107.8s) on the unchanged tree is the receipt;
 record-only batches follow the standing one-run convention.
+
+**Firefox 161 adaptation gate adoption (Nov 26 2026, user direction "use
+the record and implement Firefox 161 adaptation audit"; check-only).** The
+record's no-adoption verdicts became executable on the real floor: the
+`hotpaths` browser case gains three floor rows proving the shipped CSS
+surfaces stay witnessable (random basic/fixed/stepped plus both nested
+substitutions, with computed `17px` / `15px` values), Typed OM stays partial
+(parse, numeric, computed/attribute maps and `CSS.number` present;
+`CSSColorValue` absent), and the closed/pref-gated column stays closed
+(`corner-shape`, `interpolate-size`, `text-wrap-style: pretty`, `margin-trim`,
+`quotes: match-parent`, `text-autospace-size`, cross-document view
+transitions, and link `blocking` all false). The initially drafted
+zero-consumer census rows were reverted by user direction; the floor witness
+rows carry the verdicts instead. No `src` vocabulary moved; the battery
+grows 271 → 274 rows. Battery receipt: three consecutive all-green
+full-battery runs (274 rows, 0 skipped; 108.0/107.1/107.5s).

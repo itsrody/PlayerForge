@@ -493,6 +493,97 @@ export async function run({ session }) {
     );
   }
 
+  const ff161 = await session.eval(function main() {
+    const supports = {
+      randomBasic: CSS.supports("width", "random(10px, 20px)"),
+      randomFixed: CSS.supports("width", "random(fixed 0.5, 10px, 20px)"),
+      randomStepped: CSS.supports("width", "random(fixed 0.5, 10px, 20px, 5px)"),
+      nestedVarAttr: CSS.supports("width", "var(attr(data-pick type(<custom-ident>)))"),
+      nestedEnvVar: CSS.supports("margin-left", "env(var(--pf-env))"),
+      cornerShapeSquircle: CSS.supports("corner-shape", "squircle"),
+      cornerShapeCircle: CSS.supports("corner-shape", "circle"),
+      interpolateSize: CSS.supports("interpolate-size", "allow-keywords"),
+      textWrapPretty: CSS.supports("text-wrap-style", "pretty"),
+      marginTrim: CSS.supports("margin-trim", "block"),
+      quotesMatchParent: CSS.supports("quotes", "match-parent"),
+      textAutospaceSize: CSS.supports("text-autospace-size", "0.5em")
+    };
+    const el = document.createElement("div");
+    document.body.append(el);
+    el.setAttribute("data-pick", "--pf-pick");
+    el.style.setProperty("--pf-pick", "17px");
+    el.style.width = "var(attr(data-pick type(<custom-ident>)))";
+    const attrComputed = getComputedStyle(el).width;
+    el.removeAttribute("style");
+    el.style.setProperty("--pf-env", "safe-area-inset-left");
+    el.style.marginLeft = "env(var(--pf-env))";
+    el.style.width = "random(fixed 0.5, 10px, 20px)";
+    const randomComputed = getComputedStyle(el).width;
+    el.style.textWrapStyle = "pretty";
+    const prettyComputed = getComputedStyle(el).textWrapStyle;
+    el.style.marginTrim = "block";
+    const marginTrimComputed = getComputedStyle(el).marginTrim ?? null;
+    el.remove();
+    const has = (name) => typeof globalThis[name] !== "undefined";
+    const typed = {
+      styleValueParse: has("CSSStyleValue") && typeof CSSStyleValue.parse === "function",
+      numericValue: has("CSSNumericValue"),
+      computedStyleMap: typeof Element.prototype.computedStyleMap === "function",
+      attributeStyleMap: typeof Object.getOwnPropertyDescriptor(HTMLElement.prototype, "attributeStyleMap")?.get === "function",
+      cssNumber: has("CSS") && typeof CSS.number === "function",
+      colorValueAbsent: !has("CSSColorValue")
+    };
+    return {
+      supports,
+      attrComputed,
+      randomComputed,
+      prettyComputed,
+      marginTrimComputed,
+      typed,
+      crossDocument: "viewTransition" in document,
+      renderBlocking: "blocking" in HTMLLinkElement.prototype
+    };
+  }, null).then((value) => value, (err) => ({ failed: String(err) }));
+
+  if (ff161.failed) {
+    st("Firefox 161 adaptation ledger measurements run in the page realm", false, ff161.failed);
+  } else {
+    st(
+      "Firefox 161 adaptation ledger: shipped CSS surfaces stay witnessable",
+      ff161.supports.randomBasic
+        && ff161.supports.randomFixed
+        && ff161.supports.randomStepped
+        && ff161.supports.nestedVarAttr
+        && ff161.supports.nestedEnvVar
+        && ff161.attrComputed === "17px"
+        && ff161.randomComputed === "15px",
+      JSON.stringify({ supports: ff161.supports, attrComputed: ff161.attrComputed, randomComputed: ff161.randomComputed })
+    );
+    st(
+      "Firefox 161 adaptation ledger: CSS Typed OM stays partial (no color values)",
+      ff161.typed.styleValueParse
+        && ff161.typed.numericValue
+        && ff161.typed.computedStyleMap
+        && ff161.typed.attributeStyleMap
+        && ff161.typed.cssNumber
+        && ff161.typed.colorValueAbsent,
+      JSON.stringify(ff161.typed)
+    );
+    st(
+      "Firefox 161 adaptation ledger: closed and pref-gated surfaces stay closed",
+      ff161.supports.cornerShapeSquircle === false
+        && ff161.supports.cornerShapeCircle === false
+        && ff161.supports.interpolateSize === false
+        && ff161.supports.textWrapPretty === false
+        && ff161.supports.marginTrim === false
+        && ff161.supports.quotesMatchParent === false
+        && ff161.supports.textAutospaceSize === false
+        && ff161.crossDocument === false
+        && ff161.renderBlocking === false,
+      JSON.stringify({ supports: ff161.supports, crossDocument: ff161.crossDocument, renderBlocking: ff161.renderBlocking })
+    );
+  }
+
   if (stats.importFailed) {
     st("hot-path unit modules import in the page realm", false, stats.importFailed);
     return rows;
