@@ -22,7 +22,7 @@ import { Buffer } from "node:buffer";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export async function run({ session, baseUrl }) {
+export async function run({ session }) {
   const rows = [];
   const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src");
   const bust = Date.now();
@@ -57,7 +57,7 @@ export async function run({ session, baseUrl }) {
       }
       const echoFan = new Fan("hot");
       for (let i = 0; i < 10; i++) {
-        echoFan.subscribe(() => { void payload.k; });
+        echoFan.subscribe(() => payload.k);
       }
       let t0 = performance.now();
       for (let i = 0; i < 100000; i++) {
@@ -146,7 +146,7 @@ export async function run({ session, baseUrl }) {
         // reference on move - never a stale-aliased self-compare (the
         // per-side latched-slot model this probe first used aliased scratch
         // into its own latched slot, and the self-compare froze it).
-        let picture = { x: -1, y: -1, width: 0, height: 0 };
+        const picture = { x: -1, y: -1, width: 0, height: 0 };
         const scratch = { x: 0, y: 0, width: 0, height: 0 };
         for (let i = 0; i < 1000000; i++) {
           scratch.x = i % 7;
@@ -293,6 +293,205 @@ export async function run({ session, baseUrl }) {
   const st = (name, ok, note) => {
     rows.push({ name, status: ok ? "pass" : "fail", note: note ?? null, ms: null });
   };
+
+  // The native-helper ledger's living tripwires. Each row pins a decision
+  // already recorded in AGENTS.md - the iterator-helper decline, the suffix
+  // alternation adoption, the attr-walk shape, the groupBy hostility receipt,
+  // and the packed cue sort adoption - so a floor change or a src regression
+  // cannot turn a recorded verdict into an unexamined default.
+  const native = await session.eval(function main() {
+    const PASSES = 20;
+    const WARMUPS = 3;
+    let sink = 0;
+    function bench(label, run) {
+      for (let i = 0; i < WARMUPS; i++) run();
+      const start = performance.now();
+      let got = 0;
+      for (let pass = 0; pass < PASSES; pass++) got += run();
+      const ms = performance.now() - start;
+      sink += got;
+      return { label, ms: Math.round(ms * 10) / 10, got };
+    }
+    const out = {};
+
+    const taxData = new Float64Array(2000000);
+    for (let i = 0; i < taxData.length; i++) taxData[i] = (i & 7) + 0.5;
+    const taxPredicate = (v) => v < 0;
+    const manualScan = () => {
+      let hit = -1;
+      for (let i = 0; i < taxData.length; i++) if (taxData[i] < 0) { hit = i; break; }
+      return hit;
+    };
+    const closureScan = () => {
+      let hit = -1;
+      for (let i = 0; i < taxData.length; i++) if (taxPredicate(taxData[i])) { hit = i; break; }
+      return hit;
+    };
+    const verbScan = () => taxData.findLastIndex(taxPredicate);
+    out.callbackTax = {
+      n: taxData.length,
+      manual: bench("manual", manualScan),
+      closure: bench("closure", closureScan),
+      verb: bench("findLastIndex", verbScan),
+      parity: manualScan() === -1 && verbScan() === -1
+    };
+
+    const iterData = Array.from({ length: 500000 }, (_, i) => i);
+    const iterPredicate = (v) => (v & 1) === 0;
+    const iterPick = (v) => v + 1;
+    const iterExpected = (() => {
+      let sum = 0;
+      for (let i = 0; i < iterData.length; i++) if (iterPredicate(i)) sum += iterPick(i);
+      return sum;
+    })();
+    const iterParity = (value) => value === iterExpected * PASSES;
+    out.iterators = {
+      n: iterData.length,
+      indexLoop: bench("index-for", () => {
+        let sum = 0;
+        for (let i = 0; i < iterData.length; i++) if (iterPredicate(iterData[i])) sum += iterPick(iterData[i]);
+        return sum;
+      }),
+      forOf: bench("for-of", () => {
+        let sum = 0;
+        for (const v of iterData) if (iterPredicate(v)) sum += iterPick(v);
+        return sum;
+      }),
+      arrayVerbs: bench("filter-map-reduce", () => iterData.filter(iterPredicate).map(iterPick).reduce((a, b) => a + b, 0)),
+      iterReduce: typeof Iterator !== "undefined" && typeof Iterator.from === "function" && typeof Iterator.prototype?.reduce === "function"
+        ? bench("iterator-filter-map-reduce", () => Iterator.from(iterData).filter(iterPredicate).map(iterPick).reduce((a, b) => a + b, 0))
+        : { label: "iterator-filter-map-reduce", supported: false }
+    };
+    out.iterators.parity = iterParity(out.iterators.indexLoop.got)
+      && iterParity(out.iterators.forOf.got)
+      && iterParity(out.iterators.arrayVerbs.got)
+      && out.iterators.iterReduce.supported !== false
+      && iterParity(out.iterators.iterReduce.got);
+
+    const suffixes = ["doubleclick.net", "googleadservices.com", "googlesyndication.com", "google-analytics.com", "facebook.net", "ads.youtube.com", "advertising.com", "adnxs.com", "scorecardresearch.com"];
+    const prefixes = ["adservice.google."];
+    const hosts = Array.from({ length: 20000 }, (_, i) => `host-${i}.example.com`);
+    const suffixRe = new RegExp(`(?:^|\\.)(${suffixes.map((s) => RegExp.escape(s)).join("|")})$|^(?:${prefixes.map((s) => RegExp.escape(s)).join("|")})`);
+    const suffixPredicate = (host) => prefixes.some((p) => host.startsWith(p)) || suffixes.some((s) => host === s || host.endsWith(`.${s}`));
+    const suffixTraps = ["doubleclick.net", "doubleclick.net.evil.com", "adoubleclick.net", "adservice.google.com", "adservices.google.com", "x.facebook.net", "facebook.net"];
+    out.suffix = {
+      count: hosts.length,
+      loop: bench("some-loop", () => {
+        let count = 0;
+        for (const host of hosts) if (suffixPredicate(host)) count++;
+        return count;
+      }),
+      regex: bench("regexp", () => {
+        let count = 0;
+        for (const host of hosts) if (suffixRe.test(host)) count++;
+        return count;
+      }),
+      parity: suffixTraps.every((host) => suffixPredicate(host) === suffixRe.test(host))
+    };
+
+    const attrRows = Array.from({ length: 200000 }, (_, i) => ({ id: i, title: `t${i}`, handler: i + 1, mode: i & 3 }));
+    out.attrWalk = {
+      rows: attrRows.length,
+      forIn: bench("for-in + hasOwn", () => {
+        let count = 0;
+        for (const row of attrRows) {
+          const copy = {};
+          for (const key in row) if (Object.hasOwn(row, key)) copy[key] = row[key];
+          count += Object.keys(copy).length;
+        }
+        return count;
+      }),
+      entries: bench("Object.entries", () => {
+        let count = 0;
+        for (const row of attrRows) {
+          const copy = {};
+          for (const [key, value] of Object.entries(row)) copy[key] = value;
+          count += Object.keys(copy).length;
+        }
+        return count;
+      })
+    };
+
+    const groupRows = Array.from({ length: 10000 }, (_, i) => ({ key: `k${i % 50}`, value: i }));
+    const grouped = Object.groupBy(groupRows, (row) => row.key);
+    const hostile = Object.groupBy([{ k: "__proto__" }, { k: "constructor" }, { k: "toString" }], (row) => row.k);
+    out.groupBy = {
+      groups: Object.keys(grouped).length,
+      hostileOwnKeys: Object.getOwnPropertyNames(hostile).length,
+      hostileNullProto: Object.getPrototypeOf(hostile) === null,
+      hostileProtoIsGroup: Array.isArray(hostile.__proto__),
+      difference: Array.from(new Set(["a", "b", "c"]).difference(new Set(["b", "d"]))).join(","),
+      disjoint: new Set(["a", "b", "c"]).isDisjointFrom(new Set(["b", "d"]))
+    };
+
+    const sortRecords = Array.from({ length: 190000 }, (_, i) => ({ start: ((i * 37) % 50000) + 0.25, id: i }));
+    const byComparator = (input) => input.slice().sort((a, b) => a.start - b.start || a.id - b.id);
+    const packedSort = (input) => {
+      const keys = new Float64Array(input.length);
+      const frac = 0.25 * 4194304;
+      for (let i = 0; i < input.length; i++) keys[i] = input[i].start * 4194304 + i;
+      keys.sort();
+      const ordered = new Array(input.length);
+      for (let i = 0; i < input.length; i++) ordered[i] = input[Math.round(keys[i] % 4194304 - frac)];
+      return ordered;
+    };
+    const comparatorOrder = byComparator(sortRecords);
+    const packedOrder = packedSort(sortRecords);
+    out.packedSort = {
+      n: sortRecords.length,
+      parity: comparatorOrder.every((record, i) => record === packedOrder[i]),
+      comparator: bench("comparator", () => byComparator(sortRecords).length),
+      nativeSort: bench("packed", () => packedSort(sortRecords).length)
+    };
+
+    window.__pfNativeHelpersSink = sink;
+    return out;
+  }, null).then((value) => value, (err) => ({ failed: String(err) }));
+
+  if (native.failed) {
+    st("native helper ledger measurements run in the page realm", false, native.failed);
+  } else {
+    st(
+      "native helper ledger: callback-shaped verbs keep parity and the callback-tax boundary",
+      native.callbackTax.parity
+        && native.callbackTax.closure.ms <= Math.max(60, native.callbackTax.manual.ms * 3 + 20)
+        && native.callbackTax.verb.ms <= Math.max(60, native.callbackTax.manual.ms * 3 + 20),
+      JSON.stringify(native.callbackTax)
+    );
+    st(
+      "native helper ledger: iterator chains stay behind the tree's scalar walks",
+      native.iterators.parity
+        && native.iterators.indexLoop.ms < 40
+        && native.iterators.arrayVerbs.ms > native.iterators.indexLoop.ms * 1.5
+        && native.iterators.iterReduce.ms > native.iterators.arrayVerbs.ms * 1.25,
+      JSON.stringify(native.iterators)
+    );
+    st(
+      "native helper ledger: suffix alternation keeps parity and its boot-scan lead",
+      native.suffix.parity && native.suffix.regex.ms <= native.suffix.loop.ms / 2,
+      JSON.stringify(native.suffix)
+    );
+    st(
+      "native helper ledger: attribute walks keep their native lead over Object.entries",
+      native.attrWalk.forIn.ms <= native.attrWalk.entries.ms * 0.75,
+      JSON.stringify(native.attrWalk)
+    );
+    st(
+      "native helper ledger: hostile groupBy keys stay own data on a null prototype",
+      native.groupBy.groups === 50
+        && native.groupBy.hostileOwnKeys === 3
+        && native.groupBy.hostileNullProto === true
+        && native.groupBy.hostileProtoIsGroup === true
+        && native.groupBy.difference === "a,c"
+        && native.groupBy.disjoint === false,
+      JSON.stringify(native.groupBy)
+    );
+    st(
+      "native helper ledger: packed cue sort keeps parity and its comparator-free lead",
+      native.packedSort.parity && native.packedSort.nativeSort.ms <= native.packedSort.comparator.ms * 1.25,
+      JSON.stringify(native.packedSort)
+    );
+  }
 
   if (stats.importFailed) {
     st("hot-path unit modules import in the page realm", false, stats.importFailed);

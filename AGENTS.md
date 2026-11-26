@@ -3792,7 +3792,12 @@ stop at the first failure:
   compare + the record alloc — the ~30x hit/miss ratio IS the cache's
   value measured; the
   hit row is the tripwire for "the walk leaked into the steady state").
-  The measured audit behind the budgets: the plane's remaining
+  **The native-helper ledger rides the same case** (six rows pinning the
+  callback-tax boundary, the iterator-helper decline, the suffix alternation's
+  parity/lead, the attr-walk shape, the hostile-`groupBy` receipt, and the
+  packed cue sort's parity/lead — each a recorded verdict made executable, so
+  a floor change or src regression needs a reasoning commit, not a silent
+  default). The measured audit behind the budgets: the plane's remaining
   candidates (cached-home identity, early occupied-guard refuse,
   shared gate rect) were explored and DECLINED as noise-scale, each
   recorded with its rate axis in the exploration record. The end-to-end allocation
@@ -4367,6 +4372,21 @@ copy verb buys nothing. No counted census vocabulary moved and no source change
 earned adoption; the Native-first bar is audit-clean at this HEAD.
 
 Battery receipt: one green full-battery run (265 rows, 0 skipped, 106.2s).
+
+**Gate adoption (same batch, user direction "start implementing worth it
+audits"; check-only).** Six permanent rows in `check/browser/cases/hotpaths.mjs`
+now carry the batch's decisions as tripwires: the callback-tax parity/boundary,
+the iterator-helper decline (scalar walks stay ahead of both the array-verb and
+`Iterator.from()` chains, with exact result parity), the suffix alternation's
+parity and boot-scan lead, the attribute walk's lead over `Object.entries`, the
+hostile-`groupBy` null-prototype receipt, and the packed cue sort's parity and
+comparator-free lead. The budgets are shape margins, not knife-edges: a floor
+change or an accidental rewrite makes a row red and forces a reasoning commit
+rather than a silent verdict drift. Three pre-existing lint nits in the case
+(an unused `baseUrl`, a `void` expression, and a `let` that never reassigns)
+left with the edit; no source vocabulary or census row moved. Battery receipt:
+three consecutive all-green full-battery runs (271 rows each, 0 skipped;
+108.0/111.7/107.9s).
 
 The series'
 record-only commits changed
