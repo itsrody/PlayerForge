@@ -4392,3 +4392,69 @@ The series'
 record-only commits changed
 AGENTS.md alone; every src-touching pass proved
 itself on the full gate battery before its commit.*
+
+**The Firefox 161 adaptation batch (Nov 26 2026, user direction "explore
+firefox 161 release improvements and new web standards adaptation";
+record-only, no src/check change).** Primary-source research over MDN's
+Firefox 161 developer notes, the consumer release notes, and the linked
+BCD/bug receipts found **no JavaScript changes** and no new web-platform
+operation that owns an existing PlayerForge behavior. The only shipped
+CSS/API deltas with a plausible surface were CSS `random()`, nested
+functions in the first parameter of `var()`/`attr()`/`env()`, and the
+partial CSS Typed OM API. Everything else was a fixed-only engine change
+(MutationObserver detached-node cycle-collector pause, shadow reslotting,
+disconnected-iframe custom-element registries, Navigation API iframe
+paths, WebDriver BiDi harness fixes), a pref-gated/Nightly surface
+(cross-document view transitions, `margin-trim`, `blocking="render"`,
+`quotes: match-parent`, `text-autospace-size`, meta color-scheme), or
+no-surface for this tree (Compression Dictionary Transport, WebTransport,
+WebRTC encoder options, SVG referrerpolicy, Clipboard custom formats,
+`NavigationTransition.to`). Artifacts: `check/.tmp/ff161-adaptation-probe.mjs`
++ `ff161-adaptation-report.json`, uncommitted per sweep convention.
+
+- **JavaScript floor unchanged.** MDN states “JavaScript: No notable
+  changes.” The native-helper ledger, the two live adoptions (packed cue
+  sort, compiled ad-host alternation), the T2 timing twin, and every
+  recorded decline stand; no census row or gate row moved.
+- **CSS `random()` shipped, no consumer.** The real realm computed the
+  fixed/stepped probe at `15px` and all three grammar forms were
+  supported. The HUD's opaque, fixed ink and asserted geometry (R3/R9)
+  have no stochastic value, and `randomNonce()` is a protocol-freshness
+  mint, not a CSS-value problem. Rejected without a redesign direction.
+- **Nested substitution shipped, no simplification earned.** The probe
+  resolved `var(attr(data-pick type(<custom-ident>)))` to `17px` and
+  parsed `env(var(--pf-env))` (desktop neutral `0px`). The compact bus is
+  a registered container style query with a load-bearing real-style
+  pocket/source-order tie rule, and the vv mirror is coarse-pointer-gated
+  and pinch-guarded; moving either vocabulary into a nested substitution
+  would disturb a recorded witness plane without removing work.
+- **CSS Typed OM is partial and mixed on the exact tree shapes.** The
+  floor exposes `CSSStyleValue.parse`, `CSSNumericValue`,
+  `Element.computedStyleMap`, `HTMLElement.attributeStyleMap`, and
+  `CSS.number`, but no `CSSColorValue`. A 200k-write probe of the tree's
+  own filter/custom-property shapes read string same/alternating at
+  390/465 ns for `filter` against typed 465/590 ns, and custom property
+  at 645/740 ns against typed 505/610 ns — no uniform win, both writer
+  classes already dirty-check same-value writes, the WAAPI/keyword
+  consumers want strings, and the API is absent on the 159 floor. No
+  adoption; the earlier report's 235/290 string and 280/340 typed row
+  stays as its own date-stamped probe shape.
+- **Closed ledger and pref gates stay closed.** `corner-shape`,
+  `interpolate-size`, and `text-wrap-style: pretty` still compute false;
+  cross-document view transitions are unavailable on stable 161; and
+  the Nightly-default properties were unavailable in the shipped realm.
+  Nothing reopened the redesign ledger or the Navigation-API retirement.
+- **Reinforced, not changed, surfaces.** The disconnected-iframe
+  custom-element registry fix was re-witnessed live (a tag defined before
+  detach still resolves after reattach), reinforcing `PfShellHost`'s
+  lifecycle posture. Clipboard custom formats, WebTransport, SVG
+  referrerpolicy, and `NavigationTransition.to` exist but have no current
+  consumer; adopting any of them would add a grant, an egress family, or
+  a retired route-follow plane rather than replace a live path. The
+  WebDriver BiDi fixes are harness-only and this gate rides geckodriver's
+  Classic surface, so no harness edit was earned.
+
+Verdict: no source or check change earned adoption; the Native-first law
+ledger and hotpath tripwires are untouched. One green full-battery run
+(271 rows, 0 skipped, 107.8s) on the unchanged tree is the receipt;
+record-only batches follow the standing one-run convention.
