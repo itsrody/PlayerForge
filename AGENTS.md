@@ -223,7 +223,9 @@ further machine-enforceable invariant — the check's artifact is this record
 **Commands:** `npm run build` (or `--watch`), `npm run lint` (eslint src/),
 `npm test` — the alias for `check/run.mjs`, the repo's one testing interface.
 `npm run check:browser`, `check:flaws` (the syntax+flaws pair),
-`check:census` — the individual quick gates.
+`check:census` — the individual quick gates. `npm run check:perf` is the
+separate measurement trace (Batch 0), not a gate: it writes
+`check/.tmp/perf-report.json`.
 A clean run is ~60s.
 
 ---
@@ -4474,3 +4476,23 @@ zero-consumer census rows were reverted by user direction; the floor witness
 rows carry the verdicts instead. No `src` vocabulary moved; the battery
 grows 271 → 274 rows. Battery receipt: three consecutive all-green
 full-battery runs (274 rows, 0 skipped; 108.0/107.1/107.5s).
+
+**Performance batch 0 — measurement-first baseline (Nov 26 2026, user direction
+"all batches in recommended order, each in a commit"; check-only).** Before any
+runtime source is touched, `check/perf-trace.mjs` (`npm run check:perf`) drives
+the real bundle in real Firefox through the flows the hotpath budgets sample
+only in isolation: boot→shell attach, 40 semantic scrub strokes, panel open
+with 300 seeded History entries, a 1000-write foreign-config echo storm, a
+1.1MB ingest through the shipped parser, three seconds of Media Session
+playback, and cross-origin frame boot + destroy-readopt into a second SDK
+container. It writes `check/.tmp/perf-report.json` and is a measurement
+surface, not a gate — the battery remains the one pass/fail interface, and
+the trace reuses `BrowserSession`/fixture/GM helpers instead of growing a
+second harness. First baseline on Firefox 161: inject 5–6ms, shell attach
+85–88ms, 40 scrub dispatches ~1ms (position moved), 301 History cards in
+23ms, 1000 echoes in 3–4ms, 1.1MB/21.6k-cue parse in 13–15ms, 2 steady
+Media Session writes over 3s, cross-origin boot 56ms and readopt 97ms with
+exactly one shell. Those numbers are the before-picture for the later batches;
+no src vocabulary or census row moved. Battery receipt: one green full run
+on the unchanged tree (274 rows, 0 skipped) plus a working `check:perf`
+trace.

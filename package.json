@@ -11,6 +11,7 @@
     "test": "node check/run.mjs",
     "check": "node check/run.mjs",
     "check:browser": "node check/run.mjs browser",
+    "check:perf": "node check/perf-trace.mjs",
     "check:flaws": "node check/run.mjs syntax flaws",
     "check:census": "node check/run.mjs census"
   },
