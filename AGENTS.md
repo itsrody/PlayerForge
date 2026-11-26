@@ -4576,3 +4576,20 @@ lookup/sorted caches keyed to the change class. The standing robustness rows
 already price the real floor: 1000 echo cycles inside 400ms and 400 remote
 adoption merges inside 800ms. No source change earned adoption.
 Battery receipt: one green full-battery run (277 rows, 0 skipped; 110.9s).
+
+**Performance batch 5 — History render scalability (Nov 26 2026, user-directed
+batch order; record-only).** The candidate was a virtualized or incremental
+History list for large watch histories. The shipped render is already bounded
+and pooled at the scale the product permits: `TUNING.resume.maxEntries` caps the
+doc at 1000 entries, cards come from one `DomPool` with captured refs (no
+per-render `querySelector` walk), the active list is reconciled positionally so
+unchanged cards keep their nodes and listeners, `#render()` runs only on the
+store's structural signal, and `content-visibility: auto` with
+`contain-intrinsic-size: auto 56px` keeps off-screen cards out of layout. The
+baseline trace's 301-card open cost 23ms on the real bundle; that is a bounded
+one-off at panel-open rate, not a steady-frame path. The duplicate
+`formatDomain(entry.domain)` per card is two short string reads at the same
+rate — below the noise scale the allocation series declines — and folding it
+would add a render-local cache for no measurable gain. No source change earned
+adoption. Battery receipt: one green full-battery run (277 rows, 0 skipped;
+111.1s).
