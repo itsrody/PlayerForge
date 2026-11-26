@@ -4540,3 +4540,21 @@ filter-locality axis measured zero wakes over 400k unrelated writes) and are
 disposed with the MediaSession claim's signal; the fingerprint compare keeps
 the actual IPC at one per real change. No source change earned adoption.
 Battery receipt: one green full-battery run (277 rows, 0 skipped; 110.9s).
+
+**Performance batch 3 — candidate observer pressure (Nov 26 2026, user-directed
+batch order; record-only).** The candidate was the observer surface around
+pre-shell videos: the boot probe's mutation tap, the layout/on-screen deferral
+gates, and the kernel's removal watch. The shipped shape already keeps the
+pressure at the minimum the behavior allows. The probe opens with capture-phase
+media events and a one-shot parsed-DOM walk; it escalates to the shared document
+feed only for a rendered video, so a video-less or hidden-only page never opens
+the subtree observer. Both deferral gates are one instance per watcher keyed by
+WeakMap, dedupe repeat watches, unobserve natively at qualification, and prune
+detached targets through the existing feed only after the first watch. The
+kernel's one-main guard sits after SDK identity but before either gate, so a
+refused candidate never pins observers; caching that refusal would break the
+registry-empty recovery the refusal-recovery row pins. Once a shell is adopted
+the full discovery tap is downgraded to the cheap media-event tap, and it is
+re-armed only on the registry-empty edge; the removal watch is one per live
+shell, not per candidate seen. No source change earned adoption.
+Battery receipt: one green full-battery run (277 rows, 0 skipped; 111.0s).
