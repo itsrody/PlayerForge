@@ -8,7 +8,7 @@ import { logger, Scope, Fan } from "../shared/runtime.js";
 function sortByUpdatedAt(entries, descending = false) {
   // toSorted (110): the native copy-sort - the spread+sort pair it replaced.
   return entries.toSorted((a, b) => {
-    const diff = (a.updatedAt || 0) - (b.updatedAt || 0);
+    const diff = stampOf(a.updatedAt) - stampOf(b.updatedAt);
     return descending ? -diff : diff;
   });
 }
@@ -195,7 +195,7 @@ class ResumeStore {
         const shaped = toFixedShape(incoming);
         byId.set(incoming.id, shaped);
         added++;
-      } else if ((incoming.updatedAt || 0) > (known.updatedAt || 0)) {
+      } else if (stampOf(incoming.updatedAt) > stampOf(known.updatedAt)) {
         for (const key of RESUME_ENTRY_FIELDS) {
           if (key in incoming) {
             known[key] = incoming[key];
@@ -232,10 +232,10 @@ class ResumeStore {
     // more recently than the foreign writer's whole doc keeps its position,
     // the same newer-wins rule the position merge runs; and a doc with no
     // comparable stamp can witness nothing, so it drops nothing.
-    const docUpdatedAt = raw.updatedAt || 0;
+    const docUpdatedAt = stampOf(raw.updatedAt);
     if (docUpdatedAt > 0) {
       for (const [id, entry] of byId) {
-        if (!foreignIds.has(id) && (entry.updatedAt || 0) <= docUpdatedAt) {
+        if (!foreignIds.has(id) && stampOf(entry.updatedAt) <= docUpdatedAt) {
           byId.delete(id);
           removed++;
         }
@@ -303,12 +303,21 @@ class ResumeStore {
     }
     let maxUpdatedAt = 0;
     for (const entry of raw.entries) {
-      const t = entry.updatedAt || 0;
+      // A disk doc is foreign-writable and only its ROOT shape is checked by
+      // isValidStore: a null member used to throw here into #persist's catch,
+      // abandoning the checkpoint write, and a non-finite stamp could pose as
+      // the exact echo fingerprint. Neither is a write of ours, so refuse the
+      // whole echo with one object read + one native finite gate.
+      if (!entry || typeof entry !== "object" || !Number.isFinite(entry.updatedAt)) {
+        return false;
+      }
+      const t = entry.updatedAt;
       if (t > maxUpdatedAt) {
         maxUpdatedAt = t;
       }
     }
-    return raw.updatedAt === echo.docUpdatedAt && maxUpdatedAt === echo.maxUpdatedAt;
+    return Number.isFinite(raw.updatedAt) && raw.updatedAt === echo.docUpdatedAt
+      && maxUpdatedAt === echo.maxUpdatedAt;
   }
 
   /**

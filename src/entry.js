@@ -134,11 +134,11 @@ function bootstrap() {
     }
     const kernel = new Kernel();
     menuKernelRef.current = kernel;
-    // The shell plugin's "main", inlined from its former register.js home:
+    // The shell layer's entry seam, inlined from its former register.js home:
     // the kernel (framework) never imports the shell - it only calls the
     // provider registered here at boot. Holding the Shell import down in the
-    // entry (and out of the kernel) is what keeps the shell a plug-in rather
-    // than something the framework constructs directly.
+    // entry (and out of the kernel) is what keeps the shell a separate layer
+    // rather than something the framework constructs directly.
     kernel.registerShellProvider({
       create({ home, onDestroy }) {
         return new Shell({ home, onDestroy });

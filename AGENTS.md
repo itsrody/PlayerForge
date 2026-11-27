@@ -4615,3 +4615,38 @@ against the 4Hz regression shape, so it trips a real wake regression without
 flaking on scheduler jitter. No source change earned adoption. Battery receipt:
 three consecutive all-green full-battery runs (278 rows, 0 skipped;
 115.3/115.7/115.5s).
+
+**The ranked intake-drift batch (Nov 27 2026, user direction "do it like your
+suggested order"; src + check + docs).** The audit ranked four real intake
+gaps that the earlier no-gap conclusion missed, and each landed with the
+admission at its intake and the reason at its sink. **Gesture details** —
+`CustomEvent.detail` is page-writable, so the action layer now admits only its
+producer vocabulary: native `Set` membership for hold methods, tap zones, and
+skip/volume/swipe/pinch directions, plus `Number.isFinite` through `finiteOr`
+for scrub `dx`/`velocity`/`timestamp` and swipe `distance`; invalid values
+no-op instead of coercing into the boost set, seek math, or skip direction.
+The last media sink (`scrubToLatched`) repeats one finite read before its
+`currentTime` write because `clamp(NaN, …)` is NaN. No private `EventTarget`
+was adopted: the battery observes `pf:gesture-*` on the shell host, and a JS
+token would be page-capturable too. **Resume stamps** — a foreign doc's
+`updatedAt: Infinity` could win every LWW comparison and block removal
+adoption forever (the R3 immortal shape), and a null entry member could throw
+inside `#diskEchoMatches`, abandoning the next checkpoint. Every compare now
+rides `stampOf`, and the disk echo refuses null/non-object members and
+non-finite stamps wholesale. **Cue settings** — track-authored `line` and
+`position` percentages now pass one `Number.isFinite` read plus the same
+0–100 `clamp` the persisted placement grain owns; the frozen defaults stay
+85/50. **Housekeeping** — logger's dead `group`/`groupEnd`/`enable`/`disable`
+APIs retired, the stale charCode/Worker docstrings corrected, `GESTURE_ACTIONS`
+became one derived frozen handle table consumed by the reset commands while
+`GESTURE_EVENTS` is imported directly from the kernel contract, the GM realm
+header parser escapes its needle through `RegExp.escape`, the CSS minifier
+throws on anything but one stylesheet, and the last "plugin" vocabulary in
+comments/banner/docs became "shell layer"/"shell surface". No counted census
+vocabulary moved. The check side added reachable rows for forged gesture
+details, the hostile resume merge, and hostile cue placement; repaired two
+boolean rows in `frames.mjs` (a missing panel read as present, and a swallowed
+shell-ready promise), and made `hotpaths.mjs` derive its suffix/prefix corpus
+from `entry.js` instead of re-spelling a stale copy. Battery receipt: three
+consecutive all-green full-battery runs (281 rows, 0 skipped;
+115.3/115.0/115.2s).

@@ -3,7 +3,35 @@ import { TUNING, clamp, formatTime, EASE_SNAPPY_CURVE, EASE_SNAPPY_MS } from "..
 import { fs, subscribeFullscreen } from "../../shared/dom.js";
 import { GESTURE_EVENTS, GESTURES, GESTURE_IDS } from "../../kernel/contract.js";
 
-export { GESTURE_EVENTS };
+/**
+ * `CustomEvent.detail` is page-writable: a host can forge any semantic gesture
+ * on the shell host. The engine's own producers emit a fixed vocabulary and
+ * finite numbers, so each sink admits only that shape with native membership
+ * and `Number.isFinite` reads - no coercion into the boost set, seek math, or
+ * skip direction. The sets are module tables (built once per realm), and every
+ * read is one native op at human gesture rate.
+ */
+const HOLD_METHODS = new Set(["pointer", "keyboard"]);
+const TAP_ZONES = new Set(["screen", "left-edge", "right-edge"]);
+const SKIP_DIRECTIONS = new Set(["left", "right"]);
+const VOLUME_DIRECTIONS = new Set(["up", "down"]);
+const SWIPE_DIRECTIONS = new Set(["down"]);
+const PINCH_DIRECTIONS = new Set(["in", "out"]);
+
+const detailOf = (detail) => (detail && typeof detail === "object" ? detail : null);
+const methodOf = (detail) => {
+  const method = detailOf(detail)?.method;
+  return HOLD_METHODS.has(method) ? method : "";
+};
+const zoneOf = (detail) => {
+  const zone = detailOf(detail)?.zone;
+  return TAP_ZONES.has(zone) ? zone : "";
+};
+const directionOf = (detail, admitted) => {
+  const direction = detailOf(detail)?.direction;
+  return admitted.has(direction) ? direction : "";
+};
+const finiteOr = (value, fallback) => (Number.isFinite(value) ? value : fallback);
 
 /**
  * Declarative input policy - the single source, gathered by FUNCTION.
@@ -384,8 +412,9 @@ class ScrubSession {
     // pooled detail (forge #advanceScrub), on the same timebase as
     // performance.now() and already read - reuse it instead of taking a second
     // clock reading per move. The fallback covers a synthetic producer that
-    // left the field unset.
-    const now = detail.timestamp || performance.now();
+    // left the field unset; a page-forged non-finite member is admitted as the
+    // same fallback before it can reach the toast cadence.
+    const now = finiteOr(detailOf(detail)?.timestamp, performance.now());
     if (!this.#active) {
       const duration = shell.duration;
       if (!duration || !Number.isFinite(duration)) {
@@ -423,7 +452,7 @@ class ScrubSession {
     // starve exactly the slow scrub the velocity curve's 1s floor exists
     // for, so the residue accrues the micro-travel and applies it once a
     // dead zone's worth is real, at the same gain as any other travel.
-    const dx = detail.dx + this.#residual;
+    const dx = finiteOr(detailOf(detail)?.dx, 0) + this.#residual;
     if (Math.abs(dx) < SCRUB_DEAD_ZONE_PX) {
       this.#residual = dx;
       return;
@@ -442,7 +471,7 @@ class ScrubSession {
     // orders of magnitude below the pixel/seek resolution t feeds - so the
     // fast path is gated on the exact exponent and any other config value
     // falls through to pow untouched.
-    const v = Math.abs(detail.velocity);
+    const v = Math.abs(finiteOr(detailOf(detail)?.velocity, 0));
     const ratio = v / SCRUB_KNEE_PX_PER_S;
     const t = Math.min(1, SCRUB_EXPONENT === 1.5 ? ratio * Math.sqrt(ratio) : ratio ** SCRUB_EXPONENT);
     const gain = this.#slowGain + (this.#fastGain - this.#slowGain) * t;
@@ -872,7 +901,10 @@ class ShellActions {
     if (!shell.media.ready) {
       return;
     }
-    const source = detail.method || "pointer";
+    const source = methodOf(detail);
+    if (!source) {
+      return;
+    }
     if (this.#activeHolds.has(source) || (this.#activeHolds.add(source), this.#activeHolds.size > 1)) {
       return;
     }
@@ -906,8 +938,8 @@ class ShellActions {
 
   #release(detail) {
     const shell = this.#shell;
-    const source = detail.method || "pointer";
-    if (!this.#activeHolds.delete(source) || this.#activeHolds.size > 0) {
+    const source = methodOf(detail);
+    if (!source || !this.#activeHolds.delete(source) || this.#activeHolds.size > 0) {
       return;
     }
     if (shell.video) {
@@ -931,7 +963,7 @@ class ShellActions {
   }
 
   #swipeStart(detail) {
-    if (detail.direction === "down") {
+    if (directionOf(detail, SWIPE_DIRECTIONS) === "down") {
       this.#shell.toast({
         icon: "fs-exiting",
         text: "Exiting Fullscreen",
@@ -942,10 +974,10 @@ class ShellActions {
 
   #swipe(detail) {
     const shell = this.#shell;
-    if (detail.direction !== "down") {
+    if (directionOf(detail, SWIPE_DIRECTIONS) !== "down") {
       return;
     }
-    if (detail.distance > TUNING.gestures.swipeExitMinPx) {
+    if (finiteOr(detailOf(detail)?.distance, 0) > TUNING.gestures.swipeExitMinPx) {
       this.#view.exitFill(false);
       shell.toastFlash("fs-exit", "Fullscreen Exited", "fs");
       shell.exitFullscreen();
@@ -963,9 +995,10 @@ class ShellActions {
     if (!this.#shell.media.ready) {
       return;
     }
-    if (detail.zone === "left-edge" || detail.zone === "right-edge") {
-      this.#skip(detail.zone === "left-edge" ? "left" : "right");
-    } else if (detail.zone === "screen") {
+    const zone = zoneOf(detail);
+    if (zone === "left-edge" || zone === "right-edge") {
+      this.#skip(zone === "left-edge" ? "left" : "right");
+    } else if (zone === "screen") {
       this.#shell.media.togglePlay();
     }
   }
@@ -975,7 +1008,11 @@ class ShellActions {
     if (!shell.media.ready) {
       return;
     }
-    shell.media.nudgeVolume(detail.direction);
+    const direction = directionOf(detail, VOLUME_DIRECTIONS);
+    if (!direction) {
+      return;
+    }
+    shell.media.nudgeVolume(direction);
     shell.toastFlash(volumeIcon(shell.volume, false), volumePercent(shell.volume), "volume");
   }
 
@@ -1012,11 +1049,12 @@ class ShellActions {
     if (!shell.video) {
       return;
     }
-    if (detail.direction === "out") {
+    const direction = directionOf(detail, PINCH_DIRECTIONS);
+    if (direction === "out") {
       if (!this.#view.fillActive && this.#view.beginFill(shell.video, shell.referenceBox)) {
         shell.toastFlash("fill-aspect", "Fill Mode", "pinch");
       }
-    } else if (detail.direction === "in") {
+    } else if (direction === "in") {
       if (this.#view.fillActive) {
         this.#view.exitFill(true);
       }
@@ -1051,7 +1089,12 @@ class ShellActions {
     host.addEventListener(GESTURE_EVENTS.swipeStart, ({ detail }) => this.#swipeStart(detail), { signal });
     host.addEventListener(GESTURE_EVENTS.swipe, ({ detail }) => this.#swipe(detail), { signal });
     host.addEventListener(GESTURE_EVENTS.dbltap, ({ detail }) => this.#dbltap(detail), { signal });
-    host.addEventListener(GESTURE_EVENTS.skip, ({ detail }) => this.#skip(detail.direction), { signal });
+    host.addEventListener(GESTURE_EVENTS.skip, ({ detail }) => {
+      const direction = directionOf(detail, SKIP_DIRECTIONS);
+      if (direction) {
+        this.#skip(direction);
+      }
+    }, { signal });
     host.addEventListener(GESTURE_EVENTS.volume, ({ detail }) => this.#volume(detail), { signal });
     host.addEventListener(GESTURE_EVENTS.mute, () => this.#mute(), { signal });
     host.addEventListener(GESTURE_EVENTS.pip, () => this.#pip(), { signal });

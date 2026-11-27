@@ -25,6 +25,14 @@ import { fileURLToPath } from "node:url";
 export async function run({ session }) {
   const rows = [];
   const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "src");
+  const entrySource = await readFile(join(root, "entry.js"), "utf8");
+  const sourceTable = (name) => {
+    const body = entrySource.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`))?.[1];
+    if (!body) throw new Error(`entry.js is missing ${name}`);
+    return [...body.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  };
+  const adSuffixes = sourceTable("AD_HOST_SUFFIXES");
+  const adPrefixes = sourceTable("AD_HOST_PREFIXES");
   const bust = Date.now();
 
   // Mirror-structured registrations: forgevtt.ts imports ../../shared/runtime.js,
@@ -37,7 +45,7 @@ export async function run({ session }) {
   session.registerAsset(`/check/hotpath/kernel/contract.js`, Buffer.from(await readFile(join(root, "kernel", "contract.js"), "utf8")), "text/javascript");
   session.registerAsset(`/check/hotpath/kernel/detection.js`, Buffer.from(await readFile(join(root, "kernel", "detection.js"), "utf8")), "text/javascript");
 
-  const stats = await session.eval(function main(bust) {
+  const stats = await session.eval(function main(bust, suffixes, prefixes) {
     return import(`/check/hotpath/shell/subtitles/forgevtt.js?ts=${bust}`).then(async (forgevtt) => {
       const { Fan } = await import(`/check/hotpath/shared/runtime.js?ts=${bust}`);
       const { formatTime } = await import(`/check/hotpath/shared/core.js?ts=${bust}`);
@@ -287,7 +295,7 @@ export async function run({ session }) {
 
       return out;
     }, (err) => ({ importFailed: String(err) }));
-  }, `${bust}`).then((v) => v, (err) => ({ importFailed: String(err) }));
+  }, `${bust}`, adSuffixes, adPrefixes).then((v) => v, (err) => ({ importFailed: String(err) }));
 
   const noteOf = (k) => typeof stats[k] === "number" ? stats[k].toFixed(1) + "ms" : String(stats[k]);
   const st = (name, ok, note) => {
@@ -299,7 +307,7 @@ export async function run({ session }) {
   // alternation adoption, the attr-walk shape, the groupBy hostility receipt,
   // and the packed cue sort adoption - so a floor change or a src regression
   // cannot turn a recorded verdict into an unexamined default.
-  const native = await session.eval(function main() {
+  const native = await session.eval(function main(suffixes, prefixes) {
     const PASSES = 20;
     const WARMUPS = 3;
     let sink = 0;
@@ -368,8 +376,6 @@ export async function run({ session }) {
       && out.iterators.iterReduce.supported !== false
       && iterParity(out.iterators.iterReduce.got);
 
-    const suffixes = ["doubleclick.net", "googleadservices.com", "googlesyndication.com", "google-analytics.com", "facebook.net", "ads.youtube.com", "advertising.com", "adnxs.com", "scorecardresearch.com"];
-    const prefixes = ["adservice.google."];
     const hosts = Array.from({ length: 20000 }, (_, i) => `host-${i}.example.com`);
     const suffixRe = new RegExp(`(?:^|\\.)(${suffixes.map((s) => RegExp.escape(s)).join("|")})$|^(?:${prefixes.map((s) => RegExp.escape(s)).join("|")})`);
     const suffixPredicate = (host) => prefixes.some((p) => host.startsWith(p)) || suffixes.some((s) => host === s || host.endsWith(`.${s}`));
@@ -446,7 +452,7 @@ export async function run({ session }) {
 
     window.__pfNativeHelpersSink = sink;
     return out;
-  }, null).then((value) => value, (err) => ({ failed: String(err) }));
+  }, adSuffixes, adPrefixes).then((value) => value, (err) => ({ failed: String(err) }));
 
   if (native.failed) {
     st("native helper ledger measurements run in the page realm", false, native.failed);

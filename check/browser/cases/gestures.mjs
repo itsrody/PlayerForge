@@ -1045,5 +1045,54 @@ export async function run({ session, baseUrl, boot }) {
     controlOk === true && hostileOk === true,
     gate.length + " rejectable attempts all TypeError + " + intakes.join("; "));
 
+  // The semantic layer has a second, page-writable intake: CustomEvent.detail
+  // is authored by the host document, so a forged pf:gesture-* can hand
+  // non-finite numbers and out-of-vocabulary strings straight to the action
+  // sinks. The engine's real producers emit fixed vocabularies, so each sink
+  // now admits only that shape. One row drives the hostile column through the
+  // real shell host and witnesses every downstream surface unchanged.
+  const forgedDetail = await session.eval(function main() {
+    const host = document.querySelector(".pf-shell");
+    const v = document.querySelector("#check-video");
+    if (!host || !v) {
+      return { ok: false, why: "no shell/video" };
+    }
+    v.pause();
+    v.currentTime = 5;
+    v.playbackRate = 1;
+    v.volume = 0.5;
+    host.dispatchEvent(new CustomEvent("pf:gesture-scrubEnd", {
+      detail: { zone: "screen", method: "pointer" }
+    }));
+    const before = {
+      t: v.currentTime, rate: v.playbackRate, volume: v.volume,
+      paused: v.paused, transform: v.style.transform, objectFit: v.style.objectFit
+    };
+    const fire = (name, detail) => host.dispatchEvent(new CustomEvent(name, { detail }));
+    fire("pf:gesture-hold", { method: "toString" });
+    fire("pf:gesture-release", { method: "constructor" });
+    fire("pf:gesture-scrub", {
+      zone: "screen", method: "pointer", dx: NaN, dy: 0, velocity: NaN, timestamp: NaN
+    });
+    fire("pf:gesture-skip", { direction: "diagonal" });
+    fire("pf:gesture-volume", { direction: NaN });
+    fire("pf:gesture-dbltap", { zone: "__proto__" });
+    fire("pf:gesture-swipe-start", { direction: "diagonal" });
+    fire("pf:gesture-swipe", { direction: "diagonal", distance: Infinity });
+    fire("pf:gesture-pinch", { direction: "diagonal" });
+    return {
+      ok: true,
+      before,
+      after: {
+        t: v.currentTime, rate: v.playbackRate, volume: v.volume,
+        paused: v.paused, transform: v.style.transform, objectFit: v.style.objectFit
+      }
+    };
+  });
+  const unchanged = forgedDetail.ok && ["t", "rate", "volume", "paused", "transform", "objectFit"]
+    .every((key) => forgedDetail.before[key] === forgedDetail.after[key]);
+  status(rows, "page-forged gesture details cannot reach the semantic sinks",
+    unchanged, `before=${JSON.stringify(forgedDetail.before)} after=${JSON.stringify(forgedDetail.after)}`);
+
   return rows;
 }

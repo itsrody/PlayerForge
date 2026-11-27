@@ -226,7 +226,8 @@ export async function run({ session, baseUrl, crossBaseUrl, bundle, boot, header
       document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", bubbles: true }));
     });
     const frameProbe = () => session.evalInFrame([0], function main() {
-      return { events: window.__pfEvents ?? [], panelOpen: document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-panel.pf-open") !== null };
+      const panel = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-panel.pf-open");
+      return { events: window.__pfEvents ?? [], panelOpen: !!panel };
     });
 
     const armed = await armListener();
@@ -342,14 +343,14 @@ export async function run({ session, baseUrl, crossBaseUrl, bundle, boot, header
     await session.injectGMRealm({ version, grants, resources });
     await session.injectBundle(bundle);
     const started = Date.now();
-    await session.waitForFrame([0, 0], `return !!document.querySelector(".pf-shell");`, 9000)
+    const shellReady = await session.waitForFrame([0, 0], `return !!document.querySelector(".pf-shell");`, 9000)
       .then(() => true, () => false);
     latencies.late = Date.now() - started;
     const entry = await waitForEntry([0, 0], "/check/frames-nested", "127-0-0-1", 5000);
     askRows(
       "late-armed ancestors: pf:ready drives resolution with zero timed retries",
-      !!entry,
-      entry ? `path=${entry.path} domain=${entry.domain} (${latencies.late}ms after top armed)` : "no bridged entry"
+      shellReady && !!entry,
+      `shell=${shellReady} entry=${entry ? `path=${entry.path} domain=${entry.domain}` : "none"} (${latencies.late}ms after top armed)`
     );
   } catch (err) {
     latencies.late = null;

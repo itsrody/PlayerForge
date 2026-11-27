@@ -1,4 +1,5 @@
-import { allowsIntent, allowsAnyIntent, isKeyArmed, KEY_BINDINGS, GESTURE_EVENTS, easeTransformTo, cancelEase } from "./actions.js";
+import { allowsIntent, allowsAnyIntent, isKeyArmed, KEY_BINDINGS, easeTransformTo, cancelEase } from "./actions.js";
+import { GESTURE_EVENTS } from "../../kernel/contract.js";
 import { TUNING, isBenignMediaPolicyError } from "../../shared/core.js";
 import { deepestActiveElement, isInsideShell, fs, subscribeFullscreen, DOMManager, layoutViewport } from "../../shared/dom.js";
 import { logger, Scope, delay } from "../../shared/runtime.js";
@@ -861,7 +862,7 @@ export class InputForge {
     // properties onto HTMLMediaElement mutates the instance's object
     // shape/expando state and would swallow play()/pause() calls from the
     // media command
-    // plane, page autoplay code, and other plugins during a Space hold. The
+    // plane, page autoplay code, and other scripts during a Space hold. The
     // UA's own Space-activates-video default is cancelled by preventDefault on
     // the capture-phase keydown handler, so no interception shim is needed;
     // the bare-tap toggle below calls the native methods directly.

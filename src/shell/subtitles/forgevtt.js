@@ -1,3 +1,4 @@
+import { clamp } from "../../shared/core.js";
 import { yield_ } from "../../shared/runtime.js";
 
 /** SRT timecode capture; global so srtToVtt rewrites every match in a line. */
@@ -64,14 +65,10 @@ export function ensureVttHeader(raw) {
 }
 
 /**
- * Parse a WebVTT/SRT timecode ("HH:MM:SS.mmm", "MM:SS.mmm"; comma also
- * accepted as the fractional separator) into seconds.
- *
- * Manual charCode scanner instead of the anchored-regex + Number() shape:
- * the regex allocated a capture array (up to 4 groups) plus a Number() call
- * per field, and this runs a couple of times per cue line on track load.
- * Semantic match with the previous /^(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})$/
- * - the same inputs parse, the same garbage returns null.
+ * A numeric character reference is track-authored text. Explicit-radix
+ * parseInt is the total intake: malformed digits become NaN and the bounds
+ * gate below refuses them; lone surrogates are unencodable and must not
+ * reject the whole track.
  */
 function decodeNumericEntity(entity) {
   const isHex = entity[2] === "x" || entity[2] === "X";
@@ -102,6 +99,18 @@ function decodeCueText(text) {
  */
 const DEFAULT_CUE_SETTINGS = Object.freeze({ line: 85, position: 50, align: undefined });
 
+/**
+ * A settings token is track-authored text, and these two fields land in CSS
+ * custom properties at render time. The stored placement grain clamps its
+ * overrides to the same 0-100 band; the parse intake now owns that bound too,
+ * with one native Number.isFinite read + clamp instead of letting NaN or 1e9
+ * reach the renderer. Both defaults match the shape-stable frozen default.
+ */
+const percentSetting = (value, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? clamp(n, 0, 100) : fallback;
+};
+
 function parseCueSettings(settings) {
   const rest = settings.trim();
   if (!rest) {
@@ -120,10 +129,10 @@ function parseCueSettings(settings) {
     const value = token.slice(colon + 1);
     if (key === "line") {
       if (value.endsWith("%")) {
-        parsed.line = Number(value.slice(0, -1));
+        parsed.line = percentSetting(value.slice(0, -1), 85);
       }
     } else if (key === "position") {
-      parsed.position = Number(value.endsWith("%") ? value.slice(0, -1) : value);
+      parsed.position = percentSetting(value.endsWith("%") ? value.slice(0, -1) : value, 50);
     } else if (key === "align") {
       parsed.align = value;
     }

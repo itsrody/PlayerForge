@@ -1288,8 +1288,8 @@ export class SubtitleSession {
     }
     const normalizedText = SRT_NAME_RE.test(name) ? srtToVtt(rawText) : ensureVttHeader(rawText);
     // Content-hash memo: a re-ingest of the same text (rebooted entry's URL,
-    // panel re-attach) skips the parse and reuses the same cue array; big
-    // multi-megabyte tracks first offload to the worker (see memoizedParse).
+    // panel re-attach) skips the parse and reuses the same cue array. Big
+    // tracks drain through the parser's own cooperative yield budget.
     const cues = await memoizedParse(normalizedText);
     // Parsing yields; the session may be destroyed mid-await.
     if (this.#scope.disposed) {

@@ -3,10 +3,11 @@
 A userscript that upgrades HTML5 video players on the web — gestures, hotkeys,
 resume, subtitles, color filters — for **Firefox**, desktop and Android.
 
-PlayerForge attaches to the recognized self-hostable players — JW Player,
-Video.js, Plyr, ArtPlayer, DPlayer, and more — and to plain videos in generic
-pages. It does **not** break into proprietary streaming platforms: YouTube,
-Netflix, Vimeo and friends are deliberately excluded.
+PlayerForge attaches to recognized self-hostable player SDKs — JW Player,
+Video.js, Plyr, ArtPlayer, DPlayer, and more. A bare `<video>` with no SDK
+anchor is deliberately left alone. PlayerForge also does **not** break into
+proprietary streaming platforms: YouTube, Netflix, Vimeo and friends are
+excluded.
 
 ## Requirements
 
@@ -29,15 +30,11 @@ Two options:
    fresh — the header pins the dist URL for this.
 
 PlayerForge runs on every frame of a page, so it also works **inside embedded
-players** (iframes), not just top-level pages. One instance per page video;
-embedded players on a big page get their own separate instance, each scoped to
-its video.
+players** (iframes), not just top-level pages. Each document adopts at most one
+main video: a big page and an embedded player each get their own shell, scoped
+to the video in that document.
 
 ## What you get
-
-**Gestures** (pointer/touch over the video; the press-and-hold works
-anywhere, the drag gestures are fullscreen-only — inline screens leave
-every tap and drag to the host page natively):
 
 **Gestures** (pointer/touch over the video; the press-and-hold works
 anywhere, the drag gestures are fullscreen-only — inline screens leave
@@ -46,7 +43,7 @@ every tap and drag to the host page natively):
 | Gesture            | Works      | Action                                               |
 | ------------------ | ---------- | ---------------------------------------------------- |
 | Press and hold     | Everywhere | Speed up playback while held (2×)                    |
-| Horizontal drag    | Fullscreen | Scrub seeking with a live time readout               |
+| Horizontal drag    | Fullscreen | Scrub seeking                                        |
 | Vertical drag down | Fullscreen | Picture follows the drag; a long drag exits fullscreen |
 | Vertical drag up   | Fullscreen | Opens the PlayerForge panel                          |
 | Double-tap         | Fullscreen | Screen edges skip ±1 step; center play/pause         |
@@ -69,8 +66,9 @@ ended.
 
 **In-player settings panel** (`S`, or from the shell surface): skip step size
 (5/10/15 s), hotkeys on/off, per-gesture toggles, edge-to-edge fullscreen,
-compact panel mode. Settings live in your browser via the userscript
-manager's storage and sync live across tabs.
+compact panel mode, and uniform panel scale (90/100/115/130%). Settings live
+in your browser via the userscript manager's storage and sync live across
+tabs.
 
 **Progress resume + watch history.** PlayerForge remembers where you left
 each video (per site/page, stored locally) and resumes on return — videos
@@ -98,9 +96,10 @@ cutouts (`viewport-fit=cover`); disabling it keeps the system letterbox.
 PlayerForge auto-detects the player SDK it's attached to and uses its real
 controls: **JW Player, Video.js, Plyr, ArtPlayer, DPlayer, MediaElement.js,
 XGPlayer, Aliplayer, Fluid Player, Flowplayer, Clappr, Vidstack, Mux Player,
-Radiant Media Player, and Laravel Video Embeds**. A bare `<video>` with no
-recognizable player is left alone on purpose — no half-boots on unknown
-markup.
+Radiant Media Player, Laravel Video Embed, Shaka Player, OpenPlayerJS,
+OvenPlayer, Bitmovin Player, Kaltura PlayKit, NPlayer, and AblePlayer**. A
+bare `<video>` with no recognizable SDK anchor is left alone on purpose — no
+half-boots on unknown markup.
 
 ## Menu commands
 
@@ -157,4 +156,4 @@ npm run lint    # eslint src/
 
 The version is derived from `package.json` by the build — never hand-edited.
 See AGENTS.md §7 for how the check tool proves behavior on a real Firefox
-159 floor.
+floor (159+; the battery follows the installed fleet engine).

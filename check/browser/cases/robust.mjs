@@ -741,6 +741,35 @@ export async function run({ session, boot }) {
   status("hostile-shaped resume entry renders clean (string admission, no [object Object])",
     hostileHistory.cards >= 2 && hostileHistory.poisoned === false,
     JSON.stringify(hostileHistory));
+
+  // The two seams that used to bypass the projection's stamp gate: a foreign
+  // doc with an Infinity stamp and an empty entries list used to win the
+  // removal LWW against every known entry (the R3 immortal shape), and the
+  // null member made #diskEchoMatches throw into #persist's catch, abandoning
+  // the next checkpoint write. The remote-write hook is a genuine foreign
+  // echo; the following seek drives the real persist path that reads that
+  // hostile doc back.
+  await session.eval(function main() {
+    window.__gmTest.remoteWrite("pf:resume", {
+      version: 1, updatedAt: Infinity, entries: [null]
+    });
+    const v = document.querySelector("#check-video");
+    v.pause();
+    v.currentTime = 2;
+  });
+  await sleep(400);
+  const hostileMerge = await session.eval(function main() {
+    const doc = window.__pfBacking["pf:resume"];
+    const entries = Array.isArray(doc?.entries) ? doc.entries : [];
+    return {
+      count: entries.length,
+      nulls: entries.filter((entry) => !entry || typeof entry !== "object").length,
+      finiteDoc: Number.isFinite(doc?.updatedAt)
+    };
+  });
+  status("hostile resume doc cannot delete history or strand the next write",
+    hostileMerge.count >= 2 && hostileMerge.nulls === 0 && hostileMerge.finiteDoc === true,
+    JSON.stringify(hostileMerge));
   await fireKeys(["KeyS"]);
   await sleep(300);
 

@@ -550,7 +550,7 @@
       }
     }
 
-    /* - Panel (universal plugin panel) - */
+    /* - Panel (universal shell panel) - */
     /* Dark sheet centered on the shell on both axes via auto margins. Open/close
        flips display via the pf-open class (allow-discrete) and fades opacity in
        place - a pure fade, no motion; Esc and outside-click dismissal are

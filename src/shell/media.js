@@ -127,6 +127,14 @@ class MediaControls {
    * duration re-read.
    */
   scrubToLatched(time, duration) {
+    // The latch's own capture is finite-positive by construction, but this is
+    // the last sink before a media property write: a page-forged gesture can
+    // synthesize the detail that feeds it, and clamp(NaN,...) is NaN. One
+    // native finite read refuses the poisoned value instead of parking a
+    // real video at NaN.
+    if (!Number.isFinite(time) || !Number.isFinite(duration)) {
+      return;
+    }
     this.#video.currentTime = clamp(time, 0, duration);
   }
 

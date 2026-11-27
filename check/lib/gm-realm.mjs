@@ -41,7 +41,7 @@ export function parseUserScriptHeader(source) {
   const pick = (needle) => {
     const values = [];
     for (const line of lines) {
-      const m = new RegExp(`^//\\s*${needle}\\s+(.+)$`).exec(line);
+      const m = new RegExp(`^//\\s*${RegExp.escape(needle)}\\s+(.+)$`).exec(line);
       if (m) values.push(m[1].trim());
     }
     return values;

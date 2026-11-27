@@ -437,7 +437,7 @@ const STYLES = {
 };
 
 /**
- * Chatter (log/group) is compiled out at runtime until the debug flag flips -
+ * Chatter is compiled out at runtime until the debug flag flips -
  * page-facing cost of a disabled log call is one boolean check, no string
  * building, no console I/O. warn/error stay unconditional: they mark
  * exceptional paths and must surface even in silent mode.
@@ -452,17 +452,6 @@ function log(channel, ...args) {
     return;
   }
   console.log(`%c${PREFIX}%c[${channel}]`, "color: #FF6B35", styleFor(channel), ...args);
-}
-
-function group(channel, label) {
-  if (!debug.logsEnabled) {
-    return;
-  }
-  console.group(`%c${PREFIX}%c[${channel}] ${label}`, "color: #FF6B35", styleFor(channel));
-}
-
-function groupEnd() {
-  console.groupEnd();
 }
 
 function warn(channel, ...args) {
@@ -514,15 +503,6 @@ export const logger = {
   log,
   warn,
   error,
-  group,
-  groupEnd,
-  /** Enable chatter - wired to the #pf-debug hash / debug setting in kernel. */
-  enable() {
-    debug.setLogs(true);
-  },
-  disable() {
-    debug.setLogs(false);
-  },
   get enabled() {
     return debug.logsEnabled;
   }

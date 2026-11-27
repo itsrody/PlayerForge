@@ -16,6 +16,8 @@
  *                          settings schema and the pointer-intent list all
  *                          reference one key instead of
  *                          re-spelling the strings.
+ *   - GESTURE_ACTIONS    - the one-shot action handles the framework may emit
+ *                          onto a shell host (the GM reset commands included).
  *   - GESTURE_EVENTS     - the semantic event contract: the shell dispatches
  *                          these onto its host; the framework may emit the
  *                          panel one to toggle a shell's panel from outside
@@ -60,10 +62,16 @@ export const GESTURES = Object.freeze(Object.fromEntries(
 
 /** One-shot action event handles: no settings gate of their own, each derived
  *  `pf:gesture-<kebab(handle)>` like the family events (scrubEnd -> -scrub-end). */
-const GESTURE_ACTIONS = Object.freeze([
+const GESTURE_ACTION_IDS = Object.freeze([
   "release", "scrubEnd", "swipeStart", "skip", "volume", "mute", "pip", "panel",
   "subSync", "syncReset", "filterReset"
 ]);
+
+/** The handles themselves, derived from the one id list: a framework caller
+ *  names a handle instead of re-spelling a string the event table owns. */
+export const GESTURE_ACTIONS = Object.freeze(Object.fromEntries(
+  GESTURE_ACTION_IDS.map((id) => [id, id])
+));
 
 const kebab = (id) => id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
@@ -74,7 +82,7 @@ const kebab = (id) => id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
  * outside the input stack (GM menu).
  */
 export const GESTURE_EVENTS = Object.freeze(Object.fromEntries([
-  ...GESTURE_ACTIONS.map((handle) => [handle, `pf:gesture-${kebab(handle)}`]),
+  ...GESTURE_ACTION_IDS.map((handle) => [handle, `pf:gesture-${kebab(handle)}`]),
   ...GESTURE_IDS.map((id) => [id, GESTURES[id].event])
 ]));
 

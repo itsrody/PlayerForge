@@ -2,7 +2,7 @@ import { logger, setDebugRuntime, postTask, Scope, runSteps, Fan } from "../shar
 import { randomNonce } from "../shared/core.js";
 import { KEYS, watchStorageKey, gmSetValue, invalidateConfigCache, getConfigValue, setConfigValue, gmRegisterMenu, gmUnregisterMenu } from "../shared/store.js";
 import { getDomainKey } from "../shared/page.js";
-import { SHELL_MARKER, GESTURE_EVENTS, DEBUG_LOGS_KEY, DEBUG_HASH_TAG, FRAMEWORK_TUNING } from "./contract.js";
+import { SHELL_MARKER, GESTURE_ACTIONS, GESTURE_EVENTS, DEBUG_LOGS_KEY, DEBUG_HASH_TAG, FRAMEWORK_TUNING } from "./contract.js";
 import { resolveAdoptionHome } from "./detection.js";
 import { forEachVideoInDocument, meetsMinSize, createLayoutGate, createOnScreenGate, isOnScreen, createDiscoveryTap } from "./discovery.js";
 
@@ -362,7 +362,7 @@ export class Kernel {
    *  rode the same pagehide disposal, two controllers telling one abort
    *  story. */
   #scope = new Scope();
-  /** The shell host provider, registered by the shell plugin (never imported). */
+  /** The shell host provider, registered by the shell layer (never imported). */
   #shellProvider = null;
 
   /** The debug-watch latch: the stored debug value this frame booted with, so
@@ -421,7 +421,7 @@ export class Kernel {
   };
 
   /**
-   * The shell plugin registers its host provider here; the framework never
+   * The shell layer registers its host provider here; the framework never
    * imports the shell, it only calls the provider it was handed. Provider
    * shape: `{ create({ home, onDestroy }) -> host }` - the frozen adoption
    * home (contract's AdoptionHome) is the identity record the shell stores;
@@ -1024,12 +1024,12 @@ class MenuCommands {
     );
     this.#filterId = gmRegisterMenu(
       "\u{1FAA8} Reset Color Filter",
-      () => this.#resetEvent("filterReset", "Color filter reset"),
+      () => this.#resetEvent(GESTURE_ACTIONS.filterReset, "Color filter reset"),
       { title: "Restore the default color filter" }
     );
     this.#syncId = gmRegisterMenu(
       "\u{1F4AC} Reset Subtitle Sync",
-      () => this.#resetEvent("syncReset", "Subtitle sync reset"),
+      () => this.#resetEvent(GESTURE_ACTIONS.syncReset, "Subtitle sync reset"),
       { title: "Restore the default subtitle sync offset" }
     );
     return () => {

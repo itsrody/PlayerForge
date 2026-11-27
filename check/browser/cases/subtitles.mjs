@@ -669,5 +669,53 @@ export async function run({ session, boot }) {
     ms: null
   });
 
+  // The cue SETTINGS intake is track-authored text, not a stored override:
+  // line/position used to ride raw Number() straight into the picture-anchored
+  // CSS writes while the persisted placement grain clamped the same 0-100
+  // band. Drop a real VTT tail through the panel path with 1e9% and NaN% and
+  // read the rendered slot's computed anchors - finite, clamped numbers are
+  // the admission, not a parser-specific string check.
+  await session.eval(function main() {
+    const shadow = document.querySelector(".pf-shell")?.shadowRoot;
+    const tab = shadow?.querySelector('.pf-panel-tab[data-title="Subtitles"]');
+    const section = tab && shadow.getElementById(tab.getAttribute("aria-controls"));
+    if (!section) {
+      return;
+    }
+    const track = "WEBVTT\n\n1\n00:00:00,000 --> 00:00:40,000 line:1e9% position:NaN% align:start\nPF placement cue\n";
+    const dt = new DataTransfer();
+    dt.items.add(new File([track], "hostile-settings.vtt", { type: "text/vtt" }));
+    section.dispatchEvent(new DragEvent("dragenter", { dataTransfer: dt }));
+    section.dispatchEvent(new DragEvent("drop", { dataTransfer: dt }));
+    const v = document.querySelector("#check-video");
+    v.currentTime = 0.2;
+    v.play?.();
+  });
+  const hostilePlacement = await session.waitFor(function check() {
+    const slot = [...(document.querySelector(".pf-shell")?.shadowRoot
+      ?.querySelectorAll(".pf-cue:not([hidden])") ?? [])]
+      .find((s) => s.textContent.includes("PF placement cue"));
+    if (!slot) {
+      return null;
+    }
+    const cs = getComputedStyle(slot);
+    return {
+      top: cs.top,
+      left: cs.left,
+      rawTop: slot.style.getPropertyValue("--pf-cue-top"),
+      rawLeft: slot.style.getPropertyValue("--pf-cue-left")
+    };
+  }, 6000).then((v) => v, () => null);
+  const finiteAnchor = (v) => v != null && v !== "" && Number.isFinite(parseFloat(v))
+    && !/NaN|Infinity/i.test(v);
+  rows.push({
+    name: "hostile cue line/position settings admit at the 0-100 band",
+    status: !!hostilePlacement && finiteAnchor(hostilePlacement.top) && finiteAnchor(hostilePlacement.left)
+      && !/NaN|Infinity/i.test(hostilePlacement.rawTop + hostilePlacement.rawLeft)
+      ? "pass" : "fail",
+    note: JSON.stringify(hostilePlacement),
+    ms: null
+  });
+
   return rows;
 }

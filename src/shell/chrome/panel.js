@@ -1,8 +1,8 @@
+import { GESTURE_EVENTS } from "../../kernel/contract.js";
 import { logger, Scope } from "../../shared/runtime.js";
 import { DomPool, deepestActiveElement, subscribeFullscreen } from "../../shared/dom.js";
 import { formatTime, clamp } from "../../shared/core.js";
 import { button, createIconElement, el } from "./ui.js";
-import { GESTURE_EVENTS } from "../inputs/actions.js";
 import { getSetting, onSettingsChanged, setSetting, SETTINGS_SCHEMA, SETTING_KEYS } from "./config.js";
 
 /** Stepper drag-follow: pointer travel that crosses one step of sweep. */
