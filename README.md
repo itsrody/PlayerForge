@@ -21,9 +21,12 @@ Two options:
 1. **Build and install locally:** `npm ci && npm run build`, then serve the
    `dist/` folder over HTTP (e.g. `npx serve dist`) and install
    `http://localhost:<port>/playerforge.user.js` from inside Violentmonkey.
-   The CSS companion (`playerforge.css`) is fetched by the script itself from
-   the same URL, which is why serving the folder — rather than opening the
-   file — is the reliable route.
+   The built userscript embeds the HUD stylesheet inline, so styles are
+   available immediately. The header's `@resource` and `@downloadURL` still
+   point at the canonical `master` dist on GitHub: the manager fetches that
+   stylesheet and its updater checks that bundle. For local development,
+   disable auto-update for this script so the canonical bundle cannot replace
+   your local build.
 
 2. **Install from a hosted dist:** point Violentmonkey at a hosted
    `playerforge.user.js` (GitHub Pages works well) and the updater keeps it
@@ -105,7 +108,8 @@ half-boots on unknown markup.
 
 Violentmonkey's menu (PlayerForge entry) carries:
 
-- **Toggle PF debug logging** — flip console chatter for one session
+- **Toggle PF debug logging** — flip console chatter on/off (persisted; the
+  `#pf-debug` URL tag below is the per-load alternative)
 - **Print one state line per realm** — field-triage dump: which frames
   (documents) are running PlayerForge, what videos they see, which shell is
   live. The fastest way to answer "is it even running here?"
@@ -147,11 +151,19 @@ in this repo cold.
 
 ## Building from source
 
+Requires Node 22.15 or newer (the check tool imports `module.registerHooks`).
+
 ```sh
-npm ci          # install deps
-npm run build   # write dist/playerforge.user.js + dist/playerforge.css
-npm test        # syntax + flaws + census + bundle + a real-Firefox browser gate (~2 min)
-npm run lint    # eslint src/
+npm ci              # install deps
+npm run build       # write dist/playerforge.user.js + dist/playerforge.css
+npm test            # full battery: syntax + flaws + census + bundle + real-Firefox gate (~2 min)
+npm run lint        # eslint src/
+
+# individual gates
+npm run check:flaws   # syntax + isolated module imports
+npm run check:census  # recorded-count census
+npm run check:browser # real-Firefox browser gate
+npm run check:perf    # measurement trace -> check/.tmp/perf-report.json (not a gate)
 ```
 
 The version is derived from `package.json` by the build — never hand-edited.

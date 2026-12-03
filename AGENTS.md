@@ -226,7 +226,7 @@ further machine-enforceable invariant — the check's artifact is this record
 `check:census` — the individual quick gates. `npm run check:perf` is the
 separate measurement trace (Batch 0), not a gate: it writes
 `check/.tmp/perf-report.json`.
-A clean run is ~60s.
+A clean run is ~2 min.
 
 ---
 
@@ -3682,7 +3682,7 @@ stop at the first failure:
    Firefox 159** headless, driven by geckodriver (this branch's floor, not a
    fork shim). Proves: boot, gesture contract, media semantics, resume,
    menus, GM env, frame scenarios, subtitle picture anchoring, edge
-   robustness. ~60s.
+   robustness. ~2 min.
 
 ### Browser gate mechanics
 - **Row statuses are binary: only an explicit `"pass"` passes.** A case file
