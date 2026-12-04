@@ -1683,9 +1683,11 @@
     }
   }
 
-  /* View Transition for the settings panel (Chrome 140+). Scoped via
-     view-transition-name on .pf-panel.pf-open; the pseudo-element layers
-     cross-fade with a subtle scale on entry and a reverse on exit. */
+  /* View Transition for the settings panel (startViewTransition and the
+     ::view-transition-* pseudo-element pair, both part of the Chromium
+     floor). Scoped via view-transition-name on .pf-panel.pf-open; the
+     pseudo-element layers cross-fade with a subtle scale on entry and a
+     reverse on exit. */
   ::view-transition-old(pf-panel) {
     animation: pf-panel-fade-out var(--pf-ease-out);
   }
