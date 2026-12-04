@@ -2,7 +2,7 @@ import { sleep } from "../../lib/driver.mjs";
 /**
  * The gesture contract, driven by REAL input events through chromedriver's
  * action layer (W3C pointer streams and keystrokes sent to the headless
- * Brave session), with the semantic pf:gesture-* reactions recorded off the
+ * Chrome session), with the semantic pf:gesture-* reactions recorded off the
  * shell host. Keyboard preconditions documented in inputs/forge.js: focus
  * must not sit in text entry, and the active engine arbitrates - so the
  * pointer probes park a press first, and keys arrive through the same

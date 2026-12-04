@@ -11,13 +11,18 @@ history that explains why those conventions exist.
 
 ## 1. What PlayerForge is
 
-A Userscript-exclusive HTML5 video player enhancer for **Brave Browser** on
-both platforms:
+A Userscript-exclusive HTML5 video player enhancer for **Chromium 158+
+browsers with userscript-manager support** on both platforms — the product
+target is any Chromium browser whose extension surface allows a userscript
+manager on desktop and Android; **Brave** is the browser that does so today
+and the release is validated against it:
 
-- **Brave desktop** (macOS/Windows/Linux), **Brave for Android**
-- **Chromium 158+** platform floor (`chrome158` esbuild target) — the
-  **latest stable Brave** is the recommended and battery-tested engine,
-  **Violentmonkey 2.50+ (MV3)** manager
+- **Brave desktop** (macOS/Windows/Linux), **Brave for Android** — the
+  current shipping target
+- **Chromium 158+** platform floor (`chrome158` esbuild target); **Google
+  Chrome** is the Chromium baseline the check tool's browser gate runs, so
+  the shared engine is proved on the reference implementation
+- **Violentmonkey 2.50+ (MV3)** manager
 - This branch (`chromium`, forked from the Firefox-161 head that shipped
   until Dec 2026) retargets the engine, not the architecture: same 23 modules,
   same planes, same conventions. The Chromium deltas are premise-level and
@@ -380,14 +385,17 @@ re-read of one release, not a different vendored behavior).*
   walks win on shape (windows, floors, non-array data), and the attr walk stays
   inside the V8 band. The `hotpaths` rows now pin the Chromium numbers.
 
-*Harness floor.* `check/lib/driver.mjs` drives the installed Brave through
-**chromedriver** (`ensureChromiumDriver`), headless (`--headless=new`,
+*Harness floor.* `check/lib/driver.mjs` drives the installed Google Chrome
+through **chromedriver** (`ensureChromiumDriver`), headless (`--headless=new`,
 `--window-size=1440,900`); the Firefox headed/moz-launch/profile-tmpdir/brew
 machinery is gone, and the chromedriver major-match ladder is the launch
 contract (`~/.cache/selenium/chromedriver/mac-arm64/…`; a mismatched
-Homebrew chromedriver is skipped). Headless Brave reports
-`navigator.userAgentData === null`, so UA-dependent probes read
-`navigator.userAgent` / read-only feature probes instead. Everything else in
+Homebrew chromedriver is skipped). Chrome's binary is discovered from
+`CHROME_PATH`, then `/Applications/Google Chrome.app`, then
+`~/Applications`; the gate's engine is the Chromium build Chrome ships
+(158.0.8127.108 on the validated machine). UA-dependent probes read
+`navigator.userAgent` / read-only feature probes rather than relying on
+`navigator.userAgentData`. Everything else in
 §7 — the case list, the ceremony, the row-status law, the fixture server's
 dual-loopback listener — is engine-agnostic and unchanged.
 
@@ -3741,8 +3749,8 @@ stub rows green.
    `data-transfer` file APIs, View Transitions, CloseWatcher — all in scope;
    nothing below the floor, no polyfill arms. `esbuild.config.mjs`'s
    `target: ["chrome158"]` is the build-side half of the same number, and
-   the browser gate runs that artifact on the installed Brave (Chromium 158
-   engine).
+   the browser gate runs that artifact on the installed Google Chrome
+   (Chromium 158 engine — the baseline every Chromium browser derives from).
 10. **Version is derived** (esbuild reads package.json). Header updates are
    interventions, not edits.
 
@@ -3887,18 +3895,19 @@ stop at the first failure:
   all-green runs stood behind it).
 - Launch ladder: **major-matched chromedriver** from the disk
   (`~/.cache/selenium/chromedriver/<plat>/…`, selecting the driver whose
-  major equals the installed Brave's) → Selenium Manager behind it, always
-  (chromedriver is major-locked, so a mismatched binary refuses the session
-  outright; the selector skips `/opt/homebrew/bin/chromedriver` when its major
-  does not match). The `ensureChromiumDriver()` probe prints the resolved
-  driver and the browser version, and a real-session sentinel
+  major equals the installed Google Chrome's) → Selenium Manager behind it,
+  always (chromedriver is major-locked, so a mismatched binary refuses the
+  session outright; the selector skips `/opt/homebrew/bin/chromedriver` when
+  its major does not match). The `ensureChromiumDriver()` probe prints the
+  resolved driver and the browser version, and a real-session sentinel
   (`window.__checkReady === true` via `return`-ing script — expression-only
   bodies return `undefined`, the historical bug) proves the session before a
-  case runs. Headless Brave rides `--headless=new` with
+  case runs. Headless Chrome rides `--headless=new` with
   `--window-size=1440,900`, and the window rect is re-asserted with the
-  native `setRect` command at session start and per case. Headless Brave
-  reports `navigator.userAgentData === null` — probes that need the UA read
-  `navigator.userAgent`; startup-tab hygiene closes any session-restore
+  native `setRect` command at session start and per case. Headless Chrome
+  reports a `HeadlessChrome` UA and a populated `navigator.userAgentData` —
+  probes read `navigator.userAgent` / read-only feature probes either way;
+  startup-tab hygiene closes any session-restore
   extras; `navigate()` verifies the landing (origin+path, one retry) because a
   `get()` that resolves before navigation can eat a whole case.
 - **Stale-process hygiene** is part of the contract on this harness: a killed
@@ -4191,11 +4200,12 @@ stop at the first failure:
   with the change's why in the message. Bumping the number alone is what the
   gate exists to make visible, never the fix.
 - **Browser gate launch refused:** `driver probe` prints the resolved
-  chromedriver path, its major, and the installed Brave/Chromium version. A
-  mismatch reads as `chromedriver/browser major mismatch` — the fix is a
-  major-matched driver on the ladder's cache (Selenium Manager resolves one
-  when the disk has none); "cannot find Chrome binary" means the Brave path
-  probe missed. A hung session usually means a stale Brave/chromedriver from
+  chromedriver path, its major, and the installed Google Chrome/Chromium
+  version. A mismatch reads as `chromedriver/browser major mismatch` — the fix
+  is a major-matched driver on the ladder's cache (Selenium Manager resolves
+  one when the disk has none); "cannot find Chrome binary" means the Chrome
+  path probe missed (set `CHROME_PATH`). A hung session usually means a stale
+  Chrome/chromedriver from
   an aborted run owns the profile — kill it and relaunch.
 - **A case's shell never attaches:** the boot ceremony dumps
   `{readyState, shell, video, pf, lastInjectError}` before throwing; the

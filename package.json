@@ -2,7 +2,7 @@
   "name": "playerforge",
   "version": "2.0.1",
   "private": true,
-  "description": "native Brave (Chromium 158+) on desktop and Android, Violentmonkey 2.50+ (MV3) exclusive HTML5 video player enhancer with gestures, hotkeys, progress resume, subtitles, color filters, and an extensible shell surface",
+  "description": "userscript-exclusive HTML5 video player enhancer for Chromium 158+ browsers with userscript-manager support (Brave desktop/Android is the shipping target; Google Chrome is the battery baseline) — gestures, hotkeys, progress resume, subtitles, color filters, and an extensible shell surface",
   "license": "MIT",
   "type": "module",
   "repository": {

@@ -1,6 +1,6 @@
 /**
  * Hot-path budgets: the per-frame/hot-echo loops the tree rides, measured in
- * the REAL engine (the harness's Brave/Chromium page realm), as regression
+ * the REAL engine (the harness's Chrome page realm), as regression
  * tripwires.
  * This is the measurement discipline the redesign ledger enforced applied as
  * a permanent gate: micro-costs are either measured here or declined as

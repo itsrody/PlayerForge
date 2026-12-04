@@ -1,11 +1,11 @@
 /**
- * Native Brave/Chromium session boot for the check tool.
+ * Native Chrome/Chromium session boot for the check tool.
  *
  * Owns everything between "run the gates" and "real page running the real
  * bundle": driver discovery (a major-matched chromedriver from the disk,
- * Selenium Manager fallback), the headless Brave session the GM realm and
- * bundle get injected into, and a same-origin fixture server the kernel's
- * ad-host guard will not skip.
+ * Selenium Manager fallback), the headless Google Chrome session the GM
+ * realm and bundle get injected into, and a same-origin fixture server the
+ * kernel's ad-host guard will not skip.
  *
  * chromedriver, unlike geckodriver, is major-locked to the browser: a 158
  * driver cannot drive a 160 engine (session refused with "only supports
@@ -26,10 +26,10 @@ import { installGMRealm } from "./gm-realm.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
 
-const BROWSERS = [
-  process.env.BRAVE_PATH,
-  "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-  join(homedir(), "Applications", "Brave Browser.app", "Contents", "MacOS", "Brave Browser")
+const CHROME_BINARIES = [
+  process.env.CHROME_PATH,
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  join(homedir(), "Applications", "Google Chrome.app", "Contents", "MacOS", "Google Chrome")
 ].filter((p) => p && existsSync(p));
 
 function majorOf(version) {
@@ -45,8 +45,8 @@ export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** "Brave Browser 158.1.100.62" -> "158.1.100.62"; null when the binary
- *  cannot answer. Brave's major tracks the Chromium engine major, and
+/** "Google Chrome 158.0.8127.108" -> "158.0.8127.108"; null when the binary
+ *  cannot answer. Chrome's major tracks the Chromium engine major, and
  *  chromedriver matching reads only that first component. */
 function chromiumVersionOf(binary) {
   try {
@@ -110,7 +110,7 @@ function basename(p) { return p.slice(p.lastIndexOf("/") + 1); }
  *  match is the honest candidate set: a major-mismatched chromedriver is
  *  guaranteed to refuse the session, so it is never launched first. */
 function matchedDriver() {
-  const binary = BROWSERS[0];
+  const binary = CHROME_BINARIES[0];
   const major = majorOf(binary ? chromiumVersionOf(binary) : null);
   if (!major) return null;
   return scanDrivers().find((p) => driverMajor(p) === major) ?? null;
@@ -165,10 +165,10 @@ function classifyDriverFailure(err) {
  * Manager can still resolve a matching driver at launch. Best-effort.
  */
 export function ensureChromiumDriver() {
-  const browserBinary = BROWSERS[0];
+  const browserBinary = CHROME_BINARIES[0];
   const browserVersion = browserBinary ? chromiumVersionOf(browserBinary) : null;
   const major = majorOf(browserVersion);
-  console.log(`  browser probe: ${browserBinary ? `${basename(browserBinary)} (chromium ${browserVersion ?? "unknown"})` : "NO BRAVE BINARY FOUND"}`);
+  console.log(`  browser probe: ${browserBinary ? `${basename(browserBinary)} (chromium ${browserVersion ?? "unknown"})` : "NO CHROME BINARY FOUND"}`);
 
   const drivers = scanDrivers();
   for (const bin of drivers) {
@@ -185,7 +185,7 @@ export function ensureChromiumDriver() {
 }
 
 /**
- * Boot a headless, isolated-profile native Brave/Chromium session with the
+ * Boot a headless, isolated-profile native Google Chrome session with the
  * userscript realm injected. Reused across cases; destroyed once per tool
  * run. chromedriver manufactures its own temporary profile when none is
  * given, so per-launch isolation is the driver's default, not an argument
@@ -202,9 +202,9 @@ export class BrowserSession {
   #gmHead = new Map();
 
   static async launch() {
-    const browserBinary = BROWSERS[0];
+    const browserBinary = CHROME_BINARIES[0];
     if (browserBinary === undefined) {
-      throw new Error("no Brave/Chromium binary found (set BRAVE_PATH or install Brave)");
+      throw new Error("no Google Chrome binary found (set CHROME_PATH or install Google Chrome)");
     }
     const browserVersion = chromiumVersionOf(browserBinary);
     const major = majorOf(browserVersion);
@@ -232,7 +232,6 @@ export class BrowserSession {
         "--disable-background-networking",
         "--disable-component-update",
         "--disable-sync",
-        "--disable-features=BraveRewards,BraveAds,BraveWallet",
         "--autoplay-policy=no-user-gesture-required",
         "--mute-audio",
         "--disable-gpu"
@@ -265,7 +264,7 @@ export class BrowserSession {
     }
     candidates.push([new chromeMod.ServiceBuilder(), "Selenium Manager"]);
 
-    // Selenium Manager keys on browserVersion: without it, a Brave binary it
+    // Selenium Manager keys on browserVersion: without it, a Chrome binary it
     // cannot version-probe would resolve a driver for whatever Chrome it
     // finds. The major is the contract chromedriver enforces.
     if (major) options.setBrowserVersion(major);

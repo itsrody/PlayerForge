@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Optional performance trace: the real bundle in a real Brave (Chromium) page realm,
+ * Optional performance trace: the real bundle in a real Google Chrome (Chromium) page realm,
  * measured over the flows the hotpath budgets only sample in isolation.
  *
  * This is a measurement surface, not a gate: it records wall-clock shapes
