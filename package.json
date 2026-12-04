@@ -1,0 +1,47 @@
+{
+  "name": "playerforge",
+  "version": "2.0.1",
+  "private": true,
+  "description": "native Brave (Chromium 158+) on desktop and Android, Violentmonkey 2.50+ (MV3) exclusive HTML5 video player enhancer with gestures, hotkeys, progress resume, subtitles, color filters, and an extensible shell surface",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsrody/PlayerForge.git"
+  },
+  "homepage": "https://github.com/itsrody/PlayerForge#readme",
+  "bugs": {
+    "url": "https://github.com/itsrody/PlayerForge/issues"
+  },
+  "keywords": [
+    "userscript",
+    "brave",
+    "chromium",
+    "violentmonkey",
+    "video-player",
+    "html5-video",
+    "gestures",
+    "subtitles",
+    "resume"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "dev": "node esbuild.config.mjs --watch",
+    "lint": "eslint src/",
+    "test": "node check/run.mjs",
+    "check": "node check/run.mjs",
+    "check:browser": "node check/run.mjs browser",
+    "check:perf": "node check/perf-trace.mjs",
+    "check:flaws": "node check/run.mjs syntax flaws",
+    "check:census": "node check/run.mjs census"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.24.0",
+    "eslint": "^10.9.1",
+    "selenium-webdriver": "^4.48.0"
+  }
+}
