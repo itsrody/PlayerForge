@@ -838,8 +838,8 @@ export class ResumeTracker {
       }
     }, { signal });
     // The flush belt's pagehide leg carries floor truth: the Page Lifecycle
-    // freeze flush retired by probe (Firefox 159 exposes freeze/resume in no
-    // realm - Chromium-only). The belt is live on the persisted leg only: a
+    // freeze flush retired by probe (Firefox 159 and 161 expose freeze/resume
+    // in no realm - Chromium-only). The belt is live on the persisted leg only: a
     // real pagehide dispatches the kernel's own pagehide listener first
     // (armed at kernel init, before this tracker existed), whose scope
     // dispose aborts this signal mid-dispatch and drops the belt - that

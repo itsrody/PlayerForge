@@ -9,12 +9,12 @@
  *
  * The scheduler façade is single-backend: it composes the platform's own
  * primitives (scheduler.postTask / scheduler.yield, Chromium 95+/129+ and
- * present on the Firefox 159 floor - verified live, including dedicated
+ * present on the Firefox 161 floor - verified live, including dedicated
  * workers) and adds nothing else - no fallback arm, no
  * capability ladder. Behavioral parity is proven end-to-end via the check
  * harness (check/), not here.
  *
- * Retirement audit, re-probed on the shipping engine (Firefox 159, live):
+ * Retirement audit, re-probed live (Firefox 159, Oct 2026):
  * nothing upstream is sunsetting - the surface is still a WICG draft and
  * neither MDN (restated 2025) nor Chrome's deprecation ledger records any
  * move against it; the engine honors the priority tiers natively
@@ -42,7 +42,7 @@
  * duplicate the owner-signal abort choreography across the tree:
  *
  *   postTask(fn, { priority, delay, signal }) → { abort() }
- *     scheduler.postTask (shipped on every engine at the 159 floor)
+ *     scheduler.postTask (shipped on every engine at the 161 floor)
  *
  *   yield_() → Promise
  *     scheduler.yield (same surface; the one engine divergence is guarded
@@ -103,7 +103,7 @@ export function postTask(fn, { priority = "user-visible", delay: ms = 0, signal 
  * non-urgent work (mutation fan-out, large parses). Resolves on the next
  * scheduler slot.
  *
- * Chromium and Firefox 159 disagree on one shape, and this facade is the single
+ * Chromium and Firefox disagree on one shape, and this facade is the single
  * guard: `scheduler.yield()` inherits the *current task's* signal, so a
  * continuation that wakes inside a postTask task whose signal was aborted
  * mid-flight (DomSettleWait's done() aborts its own settle handle by design;
@@ -470,8 +470,9 @@ function error(channel, ...args) {
  * instance and every flip converges on it.
  *
  * The LoAF jank arm was retired as dead weight, probed live on the
- * shipping floor: Firefox 159 exposes the entry type in neither realm -
- * page or worker - and the harness realms ship no entries either, so the
+ * shipping floor: Firefox exposes the entry type in neither realm -
+ * page or worker - on both the 159 and the 161 floor, and the harness
+ * realms ship no entries either, so the
  * supportedEntryTypes gate kept the diagnostic permanently unarmed
  * everywhere this userscript runs. Its console formatting (worst-few per
  * flush, blocking/style breakdowns) was the only consumer of the

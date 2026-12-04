@@ -113,7 +113,7 @@ export function forEachVideoInDocument(visit) {
  * auto` player scrolled out of view keeps a layout placeholder (non-zero box)
  * but is skipped from rendering, so a stale size would wrongly admit it.
  * checkVisibility is floor-guaranteed (Chromium 105; present on the Firefox
- * 159 page surface, verified live): the
+ * 161 page surface, verified live): the
  * old "hosts without the API report present" arm answered the retired jsdom
  * host and pre-floor engines, so the call is unconditional now.
  */

@@ -381,7 +381,7 @@
       text-shadow: var(--pf-cue-text-shadow, 1px 1px 3px rgba(0, 0, 0, 0.9));
       white-space: pre-wrap;
       text-align: center;
-      /* Balanced cue line breaks (Firefox 159 ships text-wrap-style): the
+      /* Balanced cue line breaks (Firefox 161 ships text-wrap-style): the
          centered multi-line cue reads better with even line lengths; the
          wrap reflows internal breaks only - line count, line height and the
          anchored slot geometry stay identical (asserted in subtitles.mjs:
@@ -832,7 +832,7 @@
            convention. Labels ship in title case in the markup. */
         color: var(--pf-text-soft);
         /* Optical alignment on the one-line title-case label (text-box-trim,
-           Firefox 159): both edges trim to the cap-top/baseline font
+           Firefox 161): both edges trim to the cap-top/baseline font
            extents, so the line box hugs the glyphs and the half-leading
            above/below stops reading as extra gap under the section. This is
            a deliberate geometry decision - the label box loses its
@@ -1353,7 +1353,7 @@
       /* Wheel/trackpad momentum at the ends must die inside the list, not
          rubber-band the panel (or the page behind it) once it's exhausted. */
       overscroll-behavior: contain;
-      /* Proximity snap on the history cards (Firefox 159 ships scroll-snap):
+      /* Proximity snap on the history cards (Firefox 161 ships scroll-snap):
          a rest near a card edge settles it to the top edge; motion away from
          the edge is untouched - the list still scrolls freely like a feed,
          it just settles cleaner. Asserted in the case that owns the cards. */

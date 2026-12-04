@@ -828,7 +828,7 @@ export class ReferenceBox {
     // stale stage stopped overlapping, so the picture clip collapsed and
     // slots anchored at the layer's own origin. Capture-phase scroll (no
     // bubbling), passive: the read is inside get(). Scrollend is native on
-    // the 159 floor but cannot serve here - it fires once at rest, while
+    // the 161 floor but cannot serve here - it fires once at rest, while
     // the invalidation needed is per-frame during the scroll stroke (the
     // origin moves continuously; a settle-only event re-anchors slots at
     // the end and lets them lag the whole way down).

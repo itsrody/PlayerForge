@@ -11,7 +11,10 @@ excluded.
 
 ## Requirements
 
-- **Firefox 159 or newer** (desktop: macOS / Windows / Linux; also Android)
+- **Firefox 161 or newer** — the supported floor (desktop: macOS / Windows /
+  Linux; also Android)
+- **Latest stable Firefox recommended** — currently **161.0.1**, the engine
+  this release is built and validated against
 - **Violentmonkey 2.50 or newer** as the userscript manager
 
 ## Installing
@@ -168,4 +171,5 @@ npm run check:perf    # measurement trace -> check/.tmp/perf-report.json (not a 
 
 The version is derived from `package.json` by the build — never hand-edited.
 See AGENTS.md §7 for how the check tool proves behavior on a real Firefox
-floor (159+; the battery follows the installed fleet engine).
+floor (161+; the battery follows the installed fleet engine — currently the
+latest stable, 161.0.1).

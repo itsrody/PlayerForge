@@ -15,7 +15,9 @@ A Userscript-exclusive HTML5 video player enhancer for **native Firefox** on
 both platforms:
 
 - **Firefox desktop** (macOS/Windows/Linux), **Firefox for Android**
-- Firefox **159+** platform floor, **Violentmonkey 2.50+ (MV2)** manager
+- Firefox **161+** platform floor — the **latest stable** (currently **161.0.1**)
+  is the recommended and battery-tested engine, **Violentmonkey 2.50+ (MV2)**
+  manager
 - Features: pointer/keyboard gestures, hotkeys, progress resume, watch
   history, subtitles (.srt/.vtt with per-cue placement, per-entry sync
   offset, URL/file restore), color filters with presets, fullscreen
@@ -279,9 +281,10 @@ iframes, same-origin and cross-origin:
   destroyed and the registry-empty edge re-arms the full discovery tap) —
   and the non-persisted hide tears the probe's capture listeners down with
   the realm (entry.js). The bfcache/freeze-recovery plane sweep (A→Z) probed
-  the Page Lifecycle vocabulary on the floor: **Firefox 159 exposes
-  `freeze`/`resume` in no realm and has no `document.wasDiscarded`** —
-  Chromium-only surfaces — so every arm keyed to them retired: the kernel's
+  the Page Lifecycle vocabulary on the floor: **Firefox exposes
+  `freeze`/`resume` in no realm and has no `document.wasDiscarded`** on
+  either the 159 or the 161 floor — Chromium-only surfaces — so every arm
+  keyed to them retired: the kernel's
   `resume` reconciliation listener (its work was one duplicate of the
   pageshow reconcile), resume.js's `freeze` flush, forge.js's `freeze`
   session interrupt (blur + `visibilitychange` hidden cover the swallow
@@ -377,8 +380,8 @@ iframes, same-origin and cross-origin:
   position (bug 1871732) keeps it off this floor, so Fan remains the
   fan-out definition the platform doesn't ship — `DebugRuntime` (the
   one debug flag, private to the instance; the LoAF arm retired — probed
-  unreachable: Firefox 159 exposes the entry type in no realm, page or
-  worker), logger facade.
+  unreachable: Firefox exposes the entry type in no realm, page or worker,
+  on either the 159 or the 161 floor), logger facade.
   **Sweep #13 record (core + runtime A→Z, audit-clean; the sweep map
   closes).** core.js and runtime.js read front-to-back — the last pair
   without a series record. **core.js**: the zero-import leaf claim holds,
@@ -1165,7 +1168,7 @@ iframes, same-origin and cross-origin:
   ease-out, endpoint pose identical, ink untouched (the redesign-verdict
   ledger's earlier
   "types with no CSS reader" record closed its adoption on reader-absence;
-  Firefox 159 ships both faces and the reader landed with the redesign
+  Firefox 161 ships both faces and the reader landed with the redesign
   decision — the un-typed `::view-transition-old/new(pf-panel)` pair stays
   as the fallback for any future untyped flip). The UA schedules
   each flip's update callback on its own clock, so both flips are
@@ -3544,9 +3547,10 @@ stub rows green.
 8. **No comments in check/ code beyond the why-docstrings it already
    carries; `installGMRealm` must stay a single self-contained function**
    (it ships as an executeScript payload — no closure references).
-9. **ES target floor: Firefox 159.** `?.` chains, top-level field syntax,
+9. **ES target floor: Firefox 161.** `?.` chains, top-level field syntax,
    `data-transfer` file APIs, View Transitions, CloseWatcher — all in scope;
-   nothing below the floor, no polyfill arms.
+   nothing below the floor, no polyfill arms. `esbuild.config.mjs`'s
+   `target: ["firefox161"]` is the build-side half of the same number.
 10. **Version is derived** (esbuild reads package.json). Header updates are
    interventions, not edits.
 
@@ -3679,7 +3683,7 @@ stop at the first failure:
    block never applied, and the two calc infix glues inside the bottom-sheet
    block died double-covered, dead rows owning the glued declarations.
 5. **browser** — real browser + real bundle in a GM realm: **real native
-   Firefox 159** headless, driven by geckodriver (this branch's floor, not a
+   Firefox 161** headless, driven by geckodriver (this branch's floor, not a
    fork shim). Proves: boot, gesture contract, media semantics, resume,
    menus, GM env, frame scenarios, subtitle picture anchoring, edge
    robustness. ~2 min.
@@ -4438,7 +4442,8 @@ WebRTC encoder options, SVG referrerpolicy, Clipboard custom formats,
   390/465 ns for `filter` against typed 465/590 ns, and custom property
   at 645/740 ns against typed 505/610 ns — no uniform win, both writer
   classes already dirty-check same-value writes, the WAAPI/keyword
-  consumers want strings, and the API is absent on the 159 floor. No
+  consumers want strings, and the API is still partial on the 161 floor
+  (`CSSStyleValue.parse` present, `CSSColorValue` absent). No
   adoption; the earlier report's 235/290 string and 280/340 typed row
   stays as its own date-stamped probe shape.
 - **Closed ledger and pref gates stay closed.** `corner-shape`,
@@ -4688,3 +4693,56 @@ reopened meta reads `0:06 · 50%`. The row's waits ride the shared `sleep` and
 in-page polls only. No counted census vocabulary moved (no `Date.now()` in
 src, no new listener/observer/timer). Battery receipt: three consecutive
 all-green full-battery runs (282 rows, 0 skipped; ~116s each).
+
+**The floor raise to Firefox 161 (Dec 4 2026, user direction "replace firefox
+159 with firefox 161+ everywhere cuz it's our floor"; docs + build target +
+floor-indexed comments).** The support floor moves from 159 to 161, which is
+also the latest stable the fleet ships — the policy surfaces now say one
+number instead of a floor-plus-recommendation pair:
+
+- **Metadata**: `package.json`'s `description` and its `@description` twin in
+  `esbuild.config.mjs`'s banner read `native Firefox 161+ (desktop and
+  Android)`; `esbuild.config.mjs`'s `target: ["firefox159"]` →
+  `["firefox161"]`; README's Requirements and battery note name 161 as the
+  floor and 161.0.1 as the validated engine; §1's platform-floor line, §5.9's
+  ES target floor (now naming the build-side target), and §7's browser-gate
+  line ("real native Firefox 161 headless") follow.
+- **A real floor probe first** (`check/.tmp/floor161-probe{,2..5}.mjs`,
+  uncommitted per sweep convention; real Firefox 161.0.1 through geckodriver,
+  the first two drafts on `about:blank` and the final one on a real http
+  fixture page — `about:blank`'s reduced interface hides the whole pointer
+  method pair, forge.js's own recorded caveat, so the pointer rows had to
+  move to a real page). Re-witnessed on 161: LoAF
+  (`long-animation-frame`) absent in page AND worker realms, Page Lifecycle
+  `freeze`/`resume` + `document.wasDiscarded` absent, `(fullscreen)` and
+  `(display-mode: fullscreen)` both false, `checkVisibility`/`scrollend`/
+  `moveBefore` (Element + Document)/`requestVideoFrameCallback`/
+  `getCoalescedEvents`/`getPredictedEvents`/`pointerrawupdate` all present,
+  `text-wrap-style: balance` + `text-box-trim`/`text-box-edge` +
+  `scroll-snap` supported, view transitions + `CloseWatcher` present, Typed OM
+  partial (`CSSStyleValue.parse` present, `CSSColorValue` absent), and
+  `corner-shape`/`interpolate-size`/`text-wrap-style: pretty` still not
+  shipped.
+- **One prose claim was floor-indexed and became FALSE on 161**:
+  `subtitles.js`'s cue-custody paragraph justified the no-native-track law by
+  "`oncuechange` is absent from TextTrack.prototype on the 159 floor" — it is
+  PRESENT on 161 (probed). The paragraph now states the measured pair
+  (absent 159, present 161) and keeps the law on its real reason: no
+  TextTrack of ours ever enters the video's list, so the native observer has
+  nothing to observe. Everything else the raise touched was vocabulary, not
+  behavior: the remaining `159 floor` / `shipping floor` / `this branch's
+  floor` sentences (runtime, resume, kernel, discovery, dom, forge,
+  subtitles, styles.css) now index to 161 after the probe re-witnessed each
+  capability; `132 <= 159` floor-relative expressions became `132 <= 161`.
+  Dated measurement/probe attributions ("measured on 159", "probed 159.0.1",
+  "re-probed live (Firefox 159, Oct 2026)") stay as date-stamped truth by the
+  standing convention — the floor policy moved, the records of what was
+  measured on which engine did not. The Typed OM decline paragraph was the
+  one exception worth rewording: its "absent on the 159 floor" rationale is
+  replaced by the measured 161 state (partial, no uniform win), which is what
+  keeps that decline standing.
+- No counted census vocabulary moved (no new listener/observer/timer, no
+  `Date.now()` in src, no regex build site). The esbuild target bump produces
+  no byte change on this floor (161's JS feature table adds nothing the
+  bundle relies on). Battery receipt: three consecutive all-green
+  full-battery runs on 161.0.1.

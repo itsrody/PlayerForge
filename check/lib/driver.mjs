@@ -38,7 +38,7 @@ export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** "Mozilla Firefox 159.0" -> "159.0"; null when the binary cannot answer. */
+/** "Mozilla Firefox 161.0" -> "161.0"; null when the binary cannot answer. */
 function firefoxBinaryVersion(binary) {
   try {
     return execFileSync(binary, ["--version"], { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).match(/(\d+\.\d+(?:\.\d+)?)/)?.[1] ?? null;

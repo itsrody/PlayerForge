@@ -122,12 +122,14 @@ function shiftTime(time, offset) {
  * the video element's track list - so a hostile host can never list, restyle,
  * or mode-flip the captions (its CC menu stays clean, `::cue` css cannot
  * reach them, and a site that disables foreign text tracks mid-play cannot
- * kill ours). The floor makes the law cheap to keep honestly: even the
- * native realtime cue-observer shape is incomplete here (`oncuechange` is
- * absent from TextTrack.prototype on the 159 floor, probed), and the
+ * kill ours). The floor makes the law cheap to keep honestly: the native
+ * realtime cue-observer surface (`oncuechange` — absent from
+ * TextTrack.prototype on the 159 floor, probed; present on 161) has nothing
+ * to observe here because no TextTrack of ours ever enters the video's
+ * list, and the
  * check's custody row pins the empty track list beside a visible slot. Parsing is forgevtt (below); a
  * TrackListRenderer owns scheduling after that: the presented-frame crank
- * (requestVideoFrameCallback, floor-real 132 <= 159) samples the callback's
+ * (requestVideoFrameCallback, floor-real 132 <= 161) samples the callback's
  * mediaTime - the timeline position of the frame that just painted, so the
  * active set is answered by the frame the eye can see; no callback fires
  * without a presentation, so an idle video costs zero, and a paused seek
@@ -437,7 +439,7 @@ export class ForgeTrack {
       // rVFC: the callback fires per PRESENTED frame (its metadata carries
       // mediaTime), never without one - re-arming per callback keeps the
       // chain alive through playback and goes silent under pause/stall for
-      // free. Floor-real on 159 (132 <= 159), so there is no rAF arm.
+      // free. Floor-real (132 <= 161), so there is no rAF arm.
       this.#rafId = video.requestVideoFrameCallback(this.#onFrame);
     }
   }
