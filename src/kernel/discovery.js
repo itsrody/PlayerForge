@@ -66,12 +66,15 @@ function videoFromEvent(event) {
  * Callback instead of a generator: the old `function*` + `yield* NodeList`
  * form allocated a generator object (and a NodeList iterator) per batch per
  * subscriber, and the added-node walk is on the kernel's hot discovery path.
- * The NodeList is walked by index here, which is also the cheapest way to
- * drain it.
+ * Both NodeLists are walked by index here - the added nodes and each added
+ * element's own querySelectorAll result - which is the cheapest way to drain
+ * them and keeps the file's allocation contract true end to end.
  */
 function forEachVideoInMutations(mutations, visit) {
   for (const mutation of mutations) {
-    for (const node of mutation.addedNodes) {
+    const added = mutation.addedNodes;
+    for (let i = 0; i < added.length; i++) {
+      const node = added[i];
       // Cheap element guard: text/comment nodes and the subtree we already
       // know is empty of videos can't yield a <video>, so skip the
       // querySelectorAll scan (which would otherwise run per added node on
@@ -83,8 +86,8 @@ function forEachVideoInMutations(mutations, visit) {
         visit(node);
       } else if (node.querySelectorAll) {
         const videos = node.querySelectorAll("video");
-        for (let i = 0; i < videos.length; i++) {
-          visit(videos[i]);
+        for (let j = 0; j < videos.length; j++) {
+          visit(videos[j]);
         }
       }
     }
@@ -99,8 +102,8 @@ function forEachVideoInMutations(mutations, visit) {
  */
 export function forEachVideoInDocument(visit) {
   const present = document.querySelectorAll("video");
-  for (const video of present) {
-    visit(video);
+  for (let i = 0; i < present.length; i++) {
+    visit(present[i]);
   }
 }
 
@@ -256,7 +259,8 @@ class PresenceGate {
       if (!removed) {
         continue;
       }
-      for (const node of removed) {
+      for (let i = 0; i < removed.length; i++) {
+        const node = removed[i];
         if (this.#waiting.has(node)) {
           this.#observer.unobserve(node);
           this.#waiting.delete(node);

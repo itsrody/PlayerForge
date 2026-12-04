@@ -274,11 +274,12 @@ class RemovalWatch {
   /**
    * Record-shape freedom: every decision re-derives from live DOM state and
    * never reads the queued records, so a host's state-preserving move
-   * (`Element.moveBefore`, live on the 161 floor in both its Element and
-   * Document forms) lands as the same removed/added records a remove+insert
-   * produces - the queued "removal" reads a video that is still connected,
-   * the pending grace is cancelled, and the parent-equality check below
-   * re-anchors onto the new chain. No per-shape code exists to get wrong.
+   * (`Element.moveBefore`, live on the Chromium 158 floor in both its Element
+   * and Document forms) lands as the same removed/added records a
+   * remove+insert produces - the queued "removal" reads a video that is still
+   * connected, the pending grace is cancelled, and the parent-equality check
+   * below re-anchors onto the new chain. No per-shape code exists to get
+   * wrong.
    */
   #checkAnchors() {
     const video = this.#video;
