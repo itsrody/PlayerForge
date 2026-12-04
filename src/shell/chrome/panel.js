@@ -337,6 +337,8 @@ export class SettingsPanel {
   #capsule = null;
   #tabResize = null;
   #sections = new Map();
+  /** Section root -> per-open freshness hook (see onSectionActivate). */
+  #sectionActivators = new Map();
   #activeSection = null;
   #sectionCounter = 0;
   /** All panel subscriptions die with this signal; disposal flag lives here. */
@@ -461,6 +463,10 @@ export class SettingsPanel {
       }
       this.#applyCompactSetting();
       this.#root.classList.add("pf-open");
+      // Reopen freshness for the already-active section (see
+      // onSectionActivate): inside the update callback so the new snapshot
+      // carries the refilled content.
+      this.#sectionActivators.get(this.#activeSection)?.();
       // Tab boxes resolve only after the display flip; doing it inside the
       // transition update keeps the strip as the source of truth in the VT.
       this.#moveCapsule();
@@ -607,6 +613,7 @@ export class SettingsPanel {
       this.#sections.get(section)?.remove();
       section.remove();
       this.#sections.delete(section);
+      this.#sectionActivators.delete(section);
     }
     if (this.#activeSection && !this.#sections.has(this.#activeSection)) {
       this.#activeSection = null;
@@ -656,6 +663,24 @@ export class SettingsPanel {
       this.#activateSection(section);
     }
     return section;
+  }
+
+  /**
+   * Register a per-section freshness hook; it fires when the section becomes
+   * the shown tab AND on every panel open. A reopen of the SAME tab never
+   * re-enters #activateSection (the prev === target early return), yet the
+   * content it shows can have moved while the panel was closed - so the
+   * open flip notifies the active section explicitly. Sections whose data
+   * churns between opens own their freshness here instead of re-rendering
+   * on every non-structural store write; the hook runs inside the open
+   * transition's update callback, so the new snapshot paints the fresh
+   * content rather than the stale one.
+   */
+  onSectionActivate(section, callback) {
+    if (!section) {
+      return;
+    }
+    this.#sectionActivators.set(section, callback);
   }
 
   /** Generic escape hatch: create + attribute + append in one call. */
@@ -844,6 +869,7 @@ export class SettingsPanel {
     this.#tabResize?.disconnect();
     this.#tabResize = null;
     this.#sections.clear();
+    this.#sectionActivators.clear();
     this.#activeSection = null;
   }
 
@@ -1040,6 +1066,7 @@ export class SettingsPanel {
     }
     this.#activeSection = targetSection;
     this.#moveCapsule();
+    this.#sectionActivators.get(targetSection)?.();
   }
 
   /** Re-seat the capsule under the active tab; no-op while boxes are unknown. */
@@ -1265,6 +1292,8 @@ class HistorySection {
   #list;
   #hint;
   #cardPool;
+  /** A non-structural write landed since the last render (see #refresh). */
+  #dirty = false;
 
   constructor(panel, shell, signal = null) {
     this.#panel = panel;
@@ -1294,16 +1323,34 @@ class HistorySection {
     this.#render();
     // The store gains entries throughout the session (new videos watched) and
     // on cross-tab imports; re-render when the entry SET changes so the open
-    // History tab never shows a boot-time snapshot. Position-only persists are
-    // not structural and stay invisible - the cards don't display position.
+    // History tab never shows a boot-time snapshot. Position-only persists
+    // (the tracker's own checkpoints, subtitle grains) are NOT structural:
+    // they mark the list dirty instead, and the panel's per-open activate
+    // hook settles it. Re-rendering per checkpoint while the panel is shut
+    // would rebuild every card's text for a section nobody can see; the card
+    // text IS position-bearing now (position + percent), so the freshness
+    // contract moved to the open/switch edge rather than disappearing.
     // The subscription rides the shell scope's signal (the store's Fan
     // contract): teardown un-subscribes by abort, not by outliving into a
     // destroyed store's GC window.
     shell.resume?.onChange?.((structural) => {
       if (structural) {
         this.#render();
+      } else {
+        this.#dirty = true;
       }
     }, { signal });
+    // The section root is the tab's content owner, so the panel's activate
+    // hook is registered against it: tab switch AND panel reopen alike.
+    panel.onSectionActivate(sectionRoot, () => this.#refresh());
+  }
+
+  /** Activate hook: re-render only when data moved while we were hidden. */
+  #refresh() {
+    if (!this.#dirty || !this.#cardPool) {
+      return;
+    }
+    this.#render();
   }
 
   #refsFor(card) {
@@ -1382,6 +1429,7 @@ class HistorySection {
   }
 
   #render() {
+    this.#dirty = false;
     const entries = this.#shell.resume?.getEntries() || [];
     const pool = this.#cardPool;
     const cards = this.#activeCards;
@@ -1422,8 +1470,23 @@ class HistorySection {
       refs.removeBtn.setAttribute("aria-label", "Remove from history");
     }
     const parts = [formatDomain(entry.domain)];
-    if (entry.duration > 0) {
-      parts.push(formatTime(entry.duration));
+    // Progress readout: the saved position, then the share of the video it
+    // represents. Both members are foreign-writable (the resume doc is shared
+    // across tabs), so the finite/positive gate is this render's intake
+    // admission: Infinity would ride formatTime's modulo arithmetic into
+    // "0:00:NaN" and the percent into "NaN%". The percent caps at 100 because
+    // a stored duration can shrink under a saved position (media's restore
+    // clamps for exactly that reason); with no readable duration the stored
+    // total stands alone, as it did before the readout existed.
+    const resume = Number.isFinite(entry.resume) && entry.resume > 0 ? entry.resume : 0;
+    const duration = Number.isFinite(entry.duration) && entry.duration > 0 ? entry.duration : 0;
+    if (resume > 0) {
+      parts.push(formatTime(resume));
+      if (duration > 0) {
+        parts.push(`${Math.min(100, Math.round((resume / duration) * 100))}%`);
+      }
+    } else if (duration > 0) {
+      parts.push(formatTime(duration));
     }
     refs.meta.textContent = parts.join(" \u00b7 ");
   }

@@ -310,6 +310,66 @@ export async function run({ session, boot }) {
       note: JSON.stringify(snap) + " (Firefox 159 computes `y proximity` as `y` - the default strictness is elided in the computed form, `y mandatory` would show whole)",
       ms: null
     });
+
+    // The progress readout + the reopen freshness contract, both halves in
+    // one row. The card's meta line now carries the saved position and the
+    // percent it represents, and a position write that lands while the panel
+    // is CLOSED is the tracker's own non-structural checkpoint path - the
+    // panel's per-open activate hook must settle it, because a reopen of the
+    // already-active tab never re-enters the tab-activate path. The write
+    // rides the real media surface (pause, then seek) so the row exercises
+    // the shipped flush, not a store call the product never makes.
+    const progress = await session.evalAsync(function main(done) {
+      const shadow = () => document.querySelector(".pf-shell")?.shadowRoot ?? null;
+      const metaText = () => shadow()?.querySelector(".pf-history-card .pf-history-meta")?.textContent ?? "";
+      const panelOpen = () => !!shadow()?.querySelector(".pf-panel.pf-open");
+      const before = metaText();
+      document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", bubbles: true }));
+      const closeDeadline = Date.now() + 6000;
+      const waitClosed = () => {
+        if (panelOpen()) {
+          if (Date.now() > closeDeadline) {
+            done({ ok: false, why: `panel never closed; meta=${before}` });
+            return;
+          }
+          setTimeout(waitClosed, 60);
+          return;
+        }
+        const video = document.querySelector("#check-video");
+        video.pause();
+        video.currentTime = 6;
+        // The pause + seeked flushes are synchronous, the serialized write is
+        // debounced (<=150ms); the settle window covers both plus the echo.
+        setTimeout(() => {
+          const closedMeta = metaText();
+          document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", bubbles: true }));
+          const openDeadline = Date.now() + 6000;
+          const waitFresh = () => {
+            const text = metaText();
+            const pct = Number((text.match(/(\d+)%/) ?? [])[1]);
+            if (panelOpen() && text.includes("0:06") && pct >= 45 && pct <= 55) {
+              done({ ok: true, why: null, before, closedMeta, after: text });
+              return;
+            }
+            if (Date.now() > openDeadline) {
+              done({ ok: false, why: `before="${before}" closed="${closedMeta}" after="${text}" open=${panelOpen()}` });
+              return;
+            }
+            setTimeout(waitFresh, 60);
+          };
+          setTimeout(waitFresh, 60);
+        }, 600);
+      };
+      setTimeout(waitClosed, 60);
+    });
+    rows.push({
+      name: "History card shows position + percent and refreshes on panel open",
+      status: progress.ok === true ? "pass" : "fail",
+      note: progress.ok === true
+        ? `closed-state meta held "${progress.closedMeta}" while the tracker wrote 6s, reopened meta "${progress.after}" (baseline "${progress.before}")`
+        : progress.why ?? null,
+      ms: null
+    });
   } else {
     rows.push({
       name: "cross-tab merge re-renders the pooled History cards keeping the live node",

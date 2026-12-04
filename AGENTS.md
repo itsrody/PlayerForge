@@ -4650,3 +4650,41 @@ shell-ready promise), and made `hotpaths.mjs` derive its suffix/prefix corpus
 from `entry.js` instead of re-spelling a stale copy. Battery receipt: three
 consecutive all-green full-battery runs (281 rows, 0 skipped;
 115.3/115.0/115.2s).
+
+**The History polish batch (Dec 4 2026, user direction "History polish
+batch"; src — panel.js, check — persist case; adoption landed).** The History
+card carried the domain and the video's total duration; the saved position
+was stored, resumed from, and never shown. The meta line is now
+`domain · position · N%` — `formatTime(entry.resume)` then
+`Math.round(resume / duration * 100)`, capped at 100 because a stored duration
+can shrink under a saved position (media's restore clamps for exactly that
+reason), with the old duration-only arm kept for an entry whose progress is
+zero. Deliberately NO relative-age text: a `Date.now()` read in src would move
+the census's wall-clock row, and the readout's value is the position, not the
+staleness. The intake gate is one `Number.isFinite` + positive read per member
+(the resume doc is foreign-writable; `formatTime(Infinity)` rides the modulo
+into "0:00:NaN").
+
+Freshness is the batch's structural half. Progress checkpoints are
+NON-structural persists — `onChange(false)` at the tracker's drive rate — and
+re-rendering per checkpoint would rebuild every pooled card's text for a
+section nobody can see, while structural writes already re-render live. So
+`HistorySection` marks `#dirty` on the non-structural arm and the panel gained
+`onSectionActivate(section, callback)`: a per-section hook that fires on tab
+activation AND inside every open flip's view-transition update callback. The
+reopen arm is the load-bearing one — `#activateSection` early-returns when the
+previous section IS the target, so a reopened History tab never re-enters the
+tab-activate path, and the card order rides the `getEntries()` sorted
+snapshot, which those same writes invalidate (a stale ORDER, not just a stale
+row). Registrations are deleted with their section in the rollback path and
+the map cleared in `destroy()`.
+
+The persist case proves both halves in one row: the pooled rows leave the
+panel open on the History tab at `127-0-0-1 · 0:12`; the row closes it with
+KeyS, pauses the live video and seeks it to 6s (the real tracker flush, not a
+store call the product never makes), then reopens and polls the card — the
+closed-state meta still reads `0:12` (a shut panel did not re-render), the
+reopened meta reads `0:06 · 50%`. The row's waits ride the shared `sleep` and
+in-page polls only. No counted census vocabulary moved (no `Date.now()` in
+src, no new listener/observer/timer). Battery receipt: three consecutive
+all-green full-battery runs (282 rows, 0 skipped; ~116s each).
