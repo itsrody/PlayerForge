@@ -111,7 +111,10 @@ presets, applied from first play even without opening the panel.
 chains automatically, and pinch-to-fill zooms the video edge-to-edge inside
 the player (release by pinching back in or exiting fullscreen). The
 "Edge-to-edge Fullscreen" setting draws Android fullscreen behind display
-cutouts (`viewport-fit=cover`); disabling it keeps the system letterbox.
+cutouts (`viewport-fit=cover`, re-asserted on every fullscreen entry) and
+normalizes the fullscreen box to the display — no host margin, padding,
+size cap, or `--safe-area-inset-*` custom property shrinks it. Disabling the
+setting keeps the system letterbox.
 
 ## What it works on
 

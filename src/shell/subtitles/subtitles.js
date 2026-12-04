@@ -153,11 +153,13 @@ function shiftTime(time, offset) {
  * got wrong on stages whose video doesn't span them (object-fit letterbox,
  * pillarbox, a container carrying a control bar), and wrong relative to the
  * fill transform on every stage. Slots stay positioned in the cue layer's
- * own coordinate space (the env-inset visible stage) - the layer keeps its
- * CSS env insets and clip, so caption paint never enters the cutout - and
- * the picture rect is expressed in that space per render. Unreadable
- * geometry (zero rects) leaves the layer-relative resolution standing -
- * the @property initial-values and prior slot values answer.
+ * own coordinate space - the full display box, since the layer carries no
+ * env() inset: the cutout is handled at the frame (viewport-fit=cover on the
+ * SDK document plus the fullscreen box normalization), so shrinking the layer
+ * would shrink the picture-mapped space - and the picture rect is expressed in
+ * that space per render. Unreadable geometry (zero rects) leaves the
+ * layer-relative resolution standing - the @property initial-values and prior
+ * slot values answer.
  *
  * Stage-change re-anchoring rides the ReferenceBox's change ticks (its
  * owned invalidation sources: container RO, fs flip, orientation,

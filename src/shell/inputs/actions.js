@@ -656,8 +656,11 @@ export function easeTransformTo(video, transform) {
  * Scale factor needed for the video to cover the given reference box.
  * Fill mode is fullscreen-only (pinch binding is fs-gated), and the reference
  * (passed from `shell.referenceBox`) is the fullscreen element's own box in
- * fs - the device screen incl. the safe area where cover merged on the frame. The scale models the element's content
- * letterboxed by its own ratio (object-fit: contain), which the fill binding
+ * fs - the device display, cutout area included, because the edge-to-edge
+ * assertion makes the fullscreen frame report viewport-fit=cover and the
+ * sheet's fullscreen block pins its box to the viewport. The scale models the
+ * element's content letterboxed by its own ratio (object-fit: contain), which
+ * the fill binding
  * (not the embed's possibly-'fill' default) is responsible for setting before
  * applying this scale. No getBoundingClientRect (forced layout) is needed: the
  * fill scale is pure aspect-ratio math between the video's intrinsic ratio and

@@ -269,14 +269,20 @@ export function mountShell(container) {
  * (fullscreen) frame - and when PlayerForge fullscreens a div, the active
  * frame is THIS iframe's document, not the top page. So the top page's
  * `viewport-fit=cover` meta alone is NOT enough: the iframe's own document
- * must also report `viewport-fit=cover`, otherwise Chrome applies the default
- * cutout mode and letterboxes the fullscreen iframe around the notch - the
- * exact "bars" PlayerForge is asked to remove.
+ * must also report `viewport-fit=cover`, otherwise Chromium applies the
+ * default cutout mode and letterboxes the fullscreen iframe around the
+ * notch - the exact "bars" PlayerForge is asked to remove.
  *
  * This injects / merges `viewport-fit=cover` into the SDK document's existing
  * viewport meta (or adds one) in the <head>, so the fullscreen frame reports
- * cover and Chrome draws it behind the display cutout. Idempotent; never
+ * cover and Chromium draws it behind the display cutout. Idempotent; never
  * clobbers the other viewport keys (e.g. user-scalable, maximum-scale).
+ *
+ * The shell calls it at mount and again on every fullscreen entry: Chromium
+ * resolves the cutout mode when the frame goes fullscreen, and the meta can
+ * change underneath a long-lived page (an SDK or host re-render rewriting
+ * the head). Both calls write the same document fact, so the assertion is
+ * safe to repeat.
  */
 
 /** Ensure the document's viewport meta includes viewport-fit=cover. */

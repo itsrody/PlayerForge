@@ -512,8 +512,9 @@ iframes, same-origin and cross-origin:
   echo-storm hot path: 1000 foreign writes ride the robust row inside
   400ms) and ResumeStore's entry set.
   **Subscriber census (the audience axis, recorded alongside the instance
-  axis)**: fs-gate 4 (ReferenceBox's fs-flip re-seed, the pinch wheel's
-  fill-release, `ViewershipTransform`'s reset, the panel's close-on-fs);
+  axis)**: fs-gate 5 (ReferenceBox's fs-flip re-seed, the pinch wheel's
+  fill-release, `ViewershipTransform`'s reset, the panel's close-on-fs, and
+  the shell's edge-to-edge meta re-assert on entry);
   sync grain 2 (session offset apply + panel stepper echo); placement
   grain 2 (the grain's forward into the session + the panel position
   echo); settings bus 2 (the action layer's hotkey recompute + the
@@ -4949,3 +4950,69 @@ number instead of a floor-plus-recommendation pair:
   no byte change on this floor (161's JS feature table adds nothing the
   bundle relies on). Battery receipt: three consecutive all-green
   full-battery runs on 161.0.1.
+
+**The Android cutout edge-to-edge batch (Dec 4 2026, user direction "understand
+the concept that making it fit the yt's sdk well in fullscreen and apply the
+same thing but in our way"; src — styles.css, mount.js, shell.js + the stale
+cutout comments; one adoption).** A supplied Android userscript forced
+YouTube's fullscreen geometry through the display cutout; the concept was
+absorbed, not copied: PlayerForge already owned the frame-level lever
+(`ensureViewportFitCover`, the SDK document's `viewport-fit=cover`), so the
+batch closed the two remaining halves — the fullscreen BOX and the ENTRY
+re-assertion — without touching fill/`ViewershipTransform`/object-fit
+ownership (the userscript's blanket `:fullscreen video { width/height:100%;
+object-fit:contain }` is exactly the ownership PlayerForge must not adopt).
+
+- **The measurement first** (`check/.tmp/safe-area-probe.mjs` +
+  `safe-area-probe.log`, uncommitted per sweep convention; real Chromium 158
+  engine through chromedriver, `Emulation.setSafeAreaInsetsOverride` as the
+  cutout emulator). With insets 96/24/48/88 applied: `env(safe-area-inset-*)`
+  reads them in windowed and fullscreen, while the `--safe-area-inset-*`
+  custom-property spellings stay `0` (inert unless a page declares them);
+  windowed layout is untouched; the fullscreen element lands at 0,0 with the
+  viewport box, `margin/padding: 0`, `transform: none`, identical for
+  viewport-fit none/cover/contain; `::backdrop` already computes
+  `rgb(0,0,0)` / `position: fixed` / `inset: 0px` on the UA default. **The
+  honest limit**: desktop Chromium derives no cutout mode, so the Android
+  letterbox defect itself is not desktop-witnessable — the probe prices the
+  surfaces, and the defect is reasoning plus Chromium's own premise
+  (`DisplayCutoutController` reads the active fullscreen frame's
+  viewport-fit).
+- **Adopted — fullscreen box normalization** (`styles.css`,
+  `[data-pf-shell]:fullscreen`): the existing position/inset/width/height
+  pair gained `margin/padding: 0 !important`, `max-width/max-height: none
+  !important`, and the eight `--safe-area-inset-*` /
+  `--safe-area-max-inset-*` spellings pinned to `0px !important`. This is
+  for the host/SDK CSS that shrinks or pads the fullscreen box (a
+  fixed-size wrapper, an env()-derived padding, a custom-property inset
+  convention); `env()` itself is engine-owned and not overridable, which is
+  what the frame-level cover assertion is for. `::backdrop` stays
+  undeclared — the probe measured the UA default already black, so a
+  declaration would be dead CSS; the fact is recorded here instead.
+- **Adopted — entry re-assertion** (`shell.js#mountDom`): inside the same
+  `fullscreen.edgeToEdge` gate, the shell subscribes to the existing
+  `subscribeFullscreen` Fan on its own scope signal and re-runs
+  `ensureViewportFitCover()` on each entry. Chromium resolves the cutout
+  mode at fullscreen entry, and an SDK/host re-render can rewrite the meta
+  between mount and the press; the assertion rides the gate's one native
+  `fullscreenchange` with zero new listeners and zero polling. Fs-gate
+  subscriber census 4 → 5 (prose; Fan instances stay ten).
+- **No change to the geometry consumers**: `ReferenceBox` already
+  invalidates on the fs flip, and with the box normalized its container
+  rect IS the display box; `computeCoverScale`'s reference is that same
+  rect; the cue layer keeps `inset: 0` because it is the picture-mapped
+  coordinate space (an env() inset there would shrink the space, not just
+  the paint) — the four stale "fullscreen presents no cutout shape" notes
+  (styles.css cue layer, panel.js slot, subtitles.js derive,
+  actions.js computeCoverScale) were rewritten to that premise. No new
+  observer, timer, or `Date.now()` read.
+- **Battery proof** (`media` case): CDP insets applied, a hostile
+  host stylesheet caps/pads the fullscreen box and seeds the custom-property
+  insets, the viewport meta is rewritten to `viewport-fit=contain`, then a
+  trusted WebDriver click enters REAL fullscreen on the shell container. The
+  row asserts the meta returned to `cover` (the entry leg, not the mount
+  leg), the fullscreened container rect equals the viewport at 0,0, its
+  computed margin/padding are `0px`, max sizes are `none`, the pinned
+  `--safe-area-inset-top` reads `0px` while an env() probe still reports the
+  emulated inset (non-vacuous), then exits, clears the override, and
+  restores the window rect.

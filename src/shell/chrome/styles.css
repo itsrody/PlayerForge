@@ -120,16 +120,42 @@
   }
 }
 
-/* Neutralize the inline 'position: relative' we set on the container
-   while it is the native fullscreen element. The UA's ':fullscreen'
-   rule uses 'position: fixed' (non-important), which an inline style
-   would otherwise override - leaving the top-layer element sized to its
-   parent instead of covering the viewport. */
+/* The fullscreen box normalization, one block for the whole cutout story.
+   First the reason the position/inset pair exists: the UA's ':fullscreen'
+   rule uses 'position: fixed' (non-important), which the inline
+   'position: relative' we set on the container would otherwise override,
+   leaving the top-layer element sized to its parent instead of the
+   viewport. Then the edge-to-edge premise: with viewport-fit=cover asserted
+   on the frame (mount.js), Chromium stops letterboxing the fullscreen frame
+   around a display cutout, but host/SDK CSS can still shrink or inset the
+   fullscreen box itself - a max-width/max-height cap, a margin, or padding
+   built from env(safe-area-inset-*). Force the frame box to the display,
+   and pin the custom-property spellings of the insets to zero: env() is
+   engine-owned and cannot be overridden, while a host that publishes the
+   insets as custom properties (the common --safe-area-inset-* convention)
+   would otherwise pad the player by them during fullscreen. Both pin
+   families inherit into the SDK subtree; on a host that declares neither
+   name the declarations are inert. Measured on Chromium 158 with
+   CDP-emulated cutout insets: the fullscreen element already lands at
+   0,0/viewport with zero margin and padding on desktop, so this is the
+   Android-shape belt rather than a desktop correction (AGENTS.md). */
 [data-pf-shell]:fullscreen {
   position: fixed !important;
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  --safe-area-inset-top: 0px !important;
+  --safe-area-inset-right: 0px !important;
+  --safe-area-inset-bottom: 0px !important;
+  --safe-area-inset-left: 0px !important;
+  --safe-area-max-inset-top: 0px !important;
+  --safe-area-max-inset-right: 0px !important;
+  --safe-area-max-inset-bottom: 0px !important;
+  --safe-area-max-inset-left: 0px !important;
 }
 
 /* Register the cue-position custom properties as syntax-typed so Blink can
@@ -345,9 +371,12 @@
 
       position: absolute;
       /* Percentage-positioned cues (.pf-cue top: 85%, line anchors) resolve
-         against this box. No safe-area inset here: fullscreen presents no
-         cutout shape on this floor's record (the env() exclusion layer this
-         box once carried resolved to 0 everywhere and retired). */
+         against this box. No safe-area inset here on purpose: this layer IS
+         the cue coordinate space the picture math maps into, so shrinking it
+         by env(safe-area-inset-*) would shrink that space with it. The cutout
+         is handled at the frame instead - viewport-fit=cover on the SDK
+         document plus the fullscreen box normalization above - so the
+         picture and its captions span the same display (AGENTS.md). */
       inset: 0;
       overflow: hidden;
       pointer-events: none;

@@ -944,9 +944,10 @@ export class SettingsPanel {
     // shadow content to the light-DOM host never resolves (the browser gate
     // established that), so the slot must exist as the shadow-side stage.
     // The panel anchors directly against it (inset/margin on .pf-panel) - a
-    // safe-area wrapper between them is not needed on this floor: fullscreen
-    // presents no cutout shape anywhere the sheet's env() used to react to,
-    // so the wrapper carried only a constant 0px inset and retired (AGENTS.md).
+    // safe-area wrapper between them is not needed: the cutout is handled at
+    // the frame (viewport-fit=cover plus the fullscreen box normalization),
+    // so the panel anchors to the display box instead of carrying a second
+    // env() inset layer (AGENTS.md).
     this.#slot = document.createElement("div");
     this.#slot.className = "pf-panel-slot";
     this.#hudLayer.appendChild(this.#slot);

@@ -1135,6 +1135,141 @@ export async function run({ session, boot }) {
     ms: null
   });
 
+  // Android display-cutout edge-to-edge, end to end. The frame-level cover
+  // assertion is only half the story: the fullscreen BOX must reach the
+  // display too, and Chromium resolves the cutout mode at ENTRY, not at mount.
+  // This row emulates a cutout through CDP (the probe's shape:
+  // Emulation.setSafeAreaInsetsOverride), lets a hostile host stylesheet
+  // pad/cap the fullscreen box and publish the insets as custom properties,
+  // and rewrites the viewport meta to viewport-fit=contain (an SDK/host
+  // re-render between mount and the press). A trusted WebDriver click then
+  // enters REAL fullscreen on the shell's SDK container: the entry re-assert
+  // must restore viewport-fit=cover, and the sheet's fullscreen block must
+  // win the box back from the hostile !important declarations - pinning the
+  // custom-property insets to zero while env() still reports the emulated
+  // cutout (the non-vacuous leg). Exits, clears the emulation, restores the
+  // meta, and re-normalizes the window rect.
+  const cutoutInsets = { top: 96, topMax: 120, left: 88, leftMax: 112, bottom: 48, bottomMax: 64, right: 24, rightMax: 40 };
+  const zeroInsets = { top: 0, topMax: 0, left: 0, leftMax: 0, bottom: 0, bottomMax: 0, right: 0, rightMax: 0 };
+  const applySafeArea = async (insets) => {
+    // chromedriver serializes the CDP params flat; the probe found the nested
+    // Selenium form first, so try the spec shape, then the driver's.
+    await session.raw.sendDevToolsCommand("Emulation.setSafeAreaInsetsOverride", { insets })
+      .catch(() => session.raw.sendDevToolsCommand("Emulation.setSafeAreaInsetsOverride", insets));
+  };
+  await session.eval(function arm() {
+    const mountMeta = document.querySelector('meta[name="viewport"]')?.getAttribute("content") ?? null;
+    // Hostile host: publishes the insets as the common custom-property
+    // convention and caps/pads the fullscreen box with !important. Only the
+    // sheet's own !important block can win both back at equal specificity.
+    const hostile = document.createElement("style");
+    hostile.id = "pf-hostile-cutout";
+    hostile.textContent = `html {
+      --safe-area-inset-top: 77px !important;
+      --safe-area-inset-right: 55px !important;
+      --safe-area-inset-bottom: 33px !important;
+      --safe-area-inset-left: 11px !important;
+      --safe-area-max-inset-top: 99px !important;
+    }
+    [data-pf-shell]:fullscreen {
+      margin: 18px !important;
+      padding: 12px !important;
+      max-width: 320px !important;
+      max-height: 180px !important;
+    }`;
+    document.head.appendChild(hostile);
+    const env = document.createElement("div");
+    env.id = "pf-env-probe";
+    env.style.cssText = "position:absolute;left:-10px;top:-10px;width:1px;height:1px;padding-top:env(safe-area-inset-top)";
+    document.body.appendChild(env);
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta) {
+      meta.setAttribute("content", meta.getAttribute("content").replace(/viewport-fit\s*=\s*[^;,\s]+/i, "viewport-fit=contain"));
+    }
+    const trigger = document.createElement("button");
+    trigger.id = "pf-fs-trigger";
+    trigger.textContent = "fs";
+    trigger.style.cssText = "position:fixed;left:0;top:0;z-index:2147483647;width:48px;height:24px";
+    trigger.addEventListener("click", () => {
+      const container = document.querySelector(".plyr[data-pf-shell]") ?? document.querySelector("[data-pf-shell]:not(video):not(.pf-shell)");
+      if (!container) {
+        window.__pfSafeArea.error = "no fullscreen container";
+        return;
+      }
+      container.requestFullscreen().catch((err) => {
+        window.__pfSafeArea.error = String(err && err.message || err);
+      });
+    }, { once: true });
+    document.body.appendChild(trigger);
+    window.__pfSafeArea = { mountMeta, armMeta: meta ? meta.getAttribute("content") : null, error: null };
+  });
+  await applySafeArea(cutoutInsets);
+  const fsTrigger = await session.raw.findElement({ id: "pf-fs-trigger" });
+  await session.raw.actions().click(fsTrigger).perform();
+  await session.waitFor(function ready() {
+    return !!document.fullscreenElement;
+  }, 6000).catch(() => {});
+  // The entry re-assert rides fullscreenchange; give the event a beat beyond
+  // the element flip before reading the document fact.
+  await sleep(250);
+  const cutoutState = await session.eval(function probe() {
+    const fe = document.fullscreenElement;
+    const audit = window.__pfSafeArea ?? {};
+    if (!fe) return { missing: true, error: audit.error ?? null };
+    const rect = fe.getBoundingClientRect();
+    const cs = getComputedStyle(fe);
+    const meta = document.querySelector('meta[name="viewport"]');
+    const envEl = document.getElementById("pf-env-probe");
+    return {
+      tag: fe.tagName.toLowerCase(),
+      marked: fe.matches("[data-pf-shell]"),
+      armMeta: audit.armMeta ?? null,
+      meta: meta ? meta.getAttribute("content") : null,
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+      rect: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
+      marginTop: cs.marginTop,
+      marginLeft: cs.marginLeft,
+      paddingTop: cs.paddingTop,
+      paddingLeft: cs.paddingLeft,
+      maxWidth: cs.maxWidth,
+      maxHeight: cs.maxHeight,
+      insetVar: String(cs.getPropertyValue("--safe-area-inset-top")).trim(),
+      envTop: envEl ? Number.parseFloat(getComputedStyle(envEl).paddingTop) || 0 : -1,
+      error: audit.error ?? null
+    };
+  });
+  rows.push({
+    name: "cutout edge-to-edge: fullscreen box reaches the display and entry re-asserts viewport-fit=cover",
+    status: cutoutState && !cutoutState.missing && !cutoutState.error
+      && cutoutState.marked
+      && /viewport-fit\s*=\s*contain/i.test(cutoutState.armMeta ?? "")
+      && /viewport-fit\s*=\s*cover/i.test(cutoutState.meta ?? "")
+      && Math.abs(cutoutState.rect.x) < 1 && Math.abs(cutoutState.rect.y) < 1
+      && Math.abs(cutoutState.rect.w - cutoutState.viewport.w) < 1.5
+      && Math.abs(cutoutState.rect.h - cutoutState.viewport.h) < 1.5
+      && cutoutState.marginTop === "0px" && cutoutState.marginLeft === "0px"
+      && cutoutState.paddingTop === "0px" && cutoutState.paddingLeft === "0px"
+      && cutoutState.maxWidth === "none" && cutoutState.maxHeight === "none"
+      && cutoutState.insetVar === "0px" && cutoutState.envTop > 50 ? "pass" : "fail",
+    note: JSON.stringify(cutoutState),
+    ms: null
+  });
+  await session.eval("return document.exitFullscreen ? document.exitFullscreen().then(() => true).catch(() => false) : false");
+  await session.waitFor(function left() {
+    return !document.fullscreenElement;
+  }, 4000).catch(() => {});
+  await applySafeArea(zeroInsets);
+  await session.eval(function restore() {
+    document.getElementById("pf-hostile-cutout")?.remove();
+    document.getElementById("pf-env-probe")?.remove();
+    document.getElementById("pf-fs-trigger")?.remove();
+    const meta = document.querySelector('meta[name="viewport"]');
+    const mountMeta = window.__pfSafeArea?.mountMeta;
+    if (meta && typeof mountMeta === "string") meta.setAttribute("content", mountMeta);
+    delete window.__pfSafeArea;
+  });
+  await session.normalizeWindowRect();
+
   // Hostile pre-define: a page that defines our shell-host tag before the
   // bundle evaluates (reachable only for managers/harness ceremonies - the
   // shipped document-start eval precedes every page script). The tag ladder

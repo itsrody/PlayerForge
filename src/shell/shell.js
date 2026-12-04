@@ -1,5 +1,5 @@
 import { logger, Scope, yield_, runSteps, runStepsAsync } from "../shared/runtime.js";
-import { deepestActiveElement, isInsideShell, fs, DOMManager, ReferenceBox } from "../shared/dom.js";
+import { deepestActiveElement, isInsideShell, fs, DOMManager, ReferenceBox, subscribeFullscreen } from "../shared/dom.js";
 import { InputForge } from "./inputs/forge.js";
 import { attachInputActions, ViewershipTransform } from "./inputs/actions.js";
 import { ResumeTracker } from "./resume.js";
@@ -402,13 +402,22 @@ export class Shell {
     warmStyles();
     // Document-level (idempotent): make the SDK's own viewport report
     // viewport-fit=cover so the fullscreen frame can draw edge-to-edge
-    // behind the cutout on Android Chromium (see mount.js) - inert on
-    // desktop, where fullscreen presents no cutout shape at all
-    // (AGENTS.md). Gated by fullscreen.edgeToEdge:
-    // when disabled we leave the iframe at the default (Chromium letterboxes
-    // to the safe area itself) and fill simply covers the letterboxed frame.
+    // behind a display cutout on Android Chromium (see mount.js) - inert on
+    // desktop, where fullscreen presents no cutout shape at all (AGENTS.md).
+    // Gated by fullscreen.edgeToEdge: when disabled we leave the iframe at
+    // the default (Chromium letterboxes to the safe area itself) and fill
+    // simply covers the letterboxed frame.
     if (getSetting(SETTING_KEYS.edgeToEdge) !== false) {
       ensureViewportFitCover();
+      // Chromium resolves the frame's cutout mode on fullscreen ENTRY, and an
+      // SDK or host re-render can rewrite the viewport meta between mount and
+      // the press. Re-assert the same document fact on each entry, riding the
+      // gate's one native fullscreenchange - no second listener, no polling.
+      subscribeFullscreen((active) => {
+        if (active) {
+          ensureViewportFitCover();
+        }
+      }, this.#scope.signal);
     }
     this.#shellDom = mountShell(this.container);
     if (!this.#shellDom) {
