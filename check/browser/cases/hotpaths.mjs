@@ -669,7 +669,7 @@ export async function run({ session }) {
   st(
     "adoption identity: 100k repeat resolves ride the hit-path budget (the descriptor cache's steady state)",
     stats.adoptHitMs < 70,
-    `${noteOf("adoptHitMs")} - ~60ns per hit (one WeakMap read + one parentNode compare + the record alloc) is the measured baseline; a hit-path climb means the walk leaked into the steady state`
+    `${noteOf("adoptHitMs")} - ~17ns per hit on the Chrome floor (one WeakMap read + one parentNode compare + the record alloc) is the measured baseline; a hit-path climb means the walk leaked into the steady state`
   );
   return rows;
 }

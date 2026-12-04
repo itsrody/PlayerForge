@@ -4005,8 +4005,8 @@ stop at the first failure:
   walk measured ~2µs, the per-anchor `matches()` loop ~5µs; a walker
   regression shows at ~10x), and 100k
   repeat resolves ride the descriptor cache's steady state at the measured
-  ~60ns/hit (unchanged by the probe — one WeakMap read + one parentNode
-  compare + the record alloc — the ~30x hit/miss ratio IS the cache's
+  ~17ns/hit on the Chrome floor (one WeakMap read + one parentNode
+  compare + the record alloc — the ~40x hit/miss ratio IS the cache's
   value measured; the
   hit row is the tripwire for "the walk leaked into the steady state").
   **The native-helper ledger rides the same case** (six rows pinning the

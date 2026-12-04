@@ -42,7 +42,7 @@
  * duplicate the owner-signal abort choreography across the tree:
  *
  *   postTask(fn, { priority, delay, signal }) → { abort() }
- *     scheduler.postTask (shipped on every engine at the 161 floor)
+ *     scheduler.postTask (shipped on every engine at the Chromium 158 floor)
  *
  *   yield_() → Promise
  *     scheduler.yield (same surface; the one engine divergence is guarded

@@ -297,12 +297,12 @@ class ScrubStroke {
     // unconditional - only a synthetic about:blank probe ever sees the
     // gap.)
     //
-    // Stream floor: pointerrawupdate is also live on the 161 floor and was
-    // probed over real driver strokes - 1:1 with pointermove, no denser a
-    // sample stream - and non-cancelable besides. A second subscription
-    // would feed the wash identical counts, while the committed seek stays
-    // pinned to the rAF display cadence downstream (ScrubSession), so the
-    // pointermove stream IS the sampling contract here.
+    // Stream floor: pointerrawupdate is also live on the Chromium 158 floor
+    // and was probed over real driver strokes - 1:1 with pointermove, no
+    // denser a sample stream - and non-cancelable besides. A second
+    // subscription would feed the wash identical counts, while the committed
+    // seek stays pinned to the rAF display cadence downstream (ScrubSession),
+    // so the pointermove stream IS the sampling contract here.
     const samples = event.getCoalescedEvents();
     // Coalesced samples then the live event, without materializing a combined
     // array: high-rate pointer streams land here every move, so a
