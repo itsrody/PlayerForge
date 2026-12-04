@@ -18,7 +18,7 @@ both platforms:
 - **Chromium 158+** platform floor (`chrome158` esbuild target) — the
   **latest stable Brave** is the recommended and battery-tested engine,
   **Violentmonkey 2.50+ (MV3)** manager
-- This branch (`brave-browser`, forked from the Firefox-161 head that shipped
+- This branch (`chromium`, forked from the Firefox-161 head that shipped
   until Dec 2026) retargets the engine, not the architecture: same 23 modules,
   same planes, same conventions. The Chromium deltas are premise-level and
   recorded in the port record at the end of this section.
@@ -235,7 +235,7 @@ further machine-enforceable invariant — the check's artifact is this record
 
 **The Brave/Chromium port (Dec 2026, user direction "port to Brave, same
 architecture, Chromium floor 158+, Violentmonkey MV3 2.50"; branch
-`brave-browser` forked at the Firefox-161 head `08279a3`).** The engine moved,
+`chromium` forked at the Firefox-161 head `08279a3`).** The engine moved,
 the architecture did not: all 23 modules, every plane boundary, the source-table
 law, the census set and the battery shape are the Firefox tree's. What the port
 re-derived is the **engine and manager floor**, and every re-derived premise is
