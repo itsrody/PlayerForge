@@ -47,8 +47,8 @@ Two options:
    `http://localhost:<port>/playerforge.user.js` from inside Violentmonkey.
    The built userscript embeds the HUD stylesheet inline, so styles are
    available immediately. The header's `@resource` and `@downloadURL` still
-   point at the canonical `master` dist on GitHub: the manager fetches that
-   stylesheet and its updater checks that bundle. For local development,
+   point at the canonical `chromium` branch dist on GitHub: the manager fetches
+   that stylesheet and its updater checks that bundle. For local development,
    disable auto-update for this script so the canonical bundle cannot replace
    your local build.
 
