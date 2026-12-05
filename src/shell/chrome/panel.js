@@ -9,13 +9,6 @@ import { getSetting, onSettingsChanged, setSetting, SETTINGS_SCHEMA, SETTING_KEY
 const DRAG_STEP_PX = 14;
 const TAB_NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
-/**
- * The view-transition type vocabulary the panel flips deliver and the sheet's
- * `:active-view-transition-type()` rules key the directional motion on. One
- * source of truth for both, like every machine-facing vocabulary table.
- */
-const PANEL_VT_TYPES = Object.freeze({ open: "pf-panel-open", close: "pf-panel-close" });
-
 /** Auto-detect compact lives in CSS: the stage container query + pointer media
  *  query drive it through the hud layer's compact bus (styles.css compact
  *  writers). The only JS state is the ui.compact setting's explicit value,
@@ -307,8 +300,10 @@ function createStepper(options) {
  *     through parameterized builders (addStepper/addButton/addCheckbox/...)
  *     instead of assembling DOM. Sections populate lazily via
  *     setSectionBuilder on first open, with a toast + builder-restore when a
- *     build fails. Open/close is a class flip wrapped in view transitions
- *     (the CSS keys the animation on the static pf-panel transition name); compact mode is an explicit setting
+ *     build fails. Open/close is a plain class flip; the sheet carries the
+ *     directional motion itself (open arrives from below on the bounce curve,
+ *     close sinks back on the plain ease-out - styles.css). Compact mode is an
+ *     explicit setting
  *     with a narrow-touch auto-detect re-applied live on breakpoint changes.
  *     Dismissal while open: UA-owned Escape (CloseWatcher — floor-guaranteed,
  *     matching the #armDismissal record) plus our guarded document listeners for outside click; close() hands
@@ -453,28 +448,19 @@ export class SettingsPanel {
     // focus back to it (native showModal() behavior), not just the host.
     this.#returnFocus = deepestActiveElement(this.#shellHost);
     this.#armDismissal();
-    this.#runWithViewTransition(() => {
-      // The UA schedules the update callback on its own clock: a destroy
-      // between the flip scheduling and this callback has already nulled the
-      // DOM refs, and a throw here rejects updateCallbackDone unhandled. No
-      // refs - nothing to flip.
-      if (!this.#root || this.#scope.disposed) {
-        return;
-      }
-      this.#applyCompactSetting();
-      this.#root.classList.add("pf-open");
-      // Reopen freshness for the already-active section (see
-      // onSectionActivate): inside the update callback so the new snapshot
-      // carries the refilled content.
-      this.#sectionActivators.get(this.#activeSection)?.();
-      // Tab boxes resolve only after the display flip; doing it inside the
-      // transition update keeps the strip as the source of truth in the VT.
-      this.#moveCapsule();
-      const activeTab = this.#focusFallback();
-      if (activeTab && deepestActiveElement(this.#shellHost) !== activeTab) {
-        activeTab.focus();
-      }
-    }, PANEL_VT_TYPES.open);
+    this.#applyCompactSetting();
+    this.#root.classList.add("pf-open");
+    // Reopen freshness for the already-active section (see onSectionActivate):
+    // runs synchronously during the flip, so the new snapshot paints the
+    // refilled content.
+    this.#sectionActivators.get(this.#activeSection)?.();
+    // The class flip is synchronous; reading the tab boxes now forces the
+    // layout the capsule needs.
+    this.#moveCapsule();
+    const activeTab = this.#focusFallback();
+    if (activeTab && deepestActiveElement(this.#shellHost) !== activeTab) {
+      activeTab.focus();
+    }
   }
 
   close() {
@@ -482,11 +468,7 @@ export class SettingsPanel {
       const opener = this.#returnFocus;
       this.#returnFocus = null;
       const hadFocusInside = this.#root.contains(deepestActiveElement(this.#shellHost));
-      // Same scheduling hazard as the open flip: the callback outlives a
-      // synchronous destroy, which nulls #root before the UA runs this.
-      this.#runWithViewTransition(() => {
-        this.#root?.classList.remove("pf-open");
-      }, PANEL_VT_TYPES.close);
+      this.#root.classList.remove("pf-open");
       // Dismissal dies before focus moves: the focusin containment handler
       // would yank an outside-the-shell opener straight back to the tab.
       this.#teardownDismissal();
@@ -552,7 +534,7 @@ export class SettingsPanel {
     // controls behind it. Focus landing outside the host pulls back to the
     // active tab - the native showModal() confinement, without moving the
     // panel into the top layer (which would fight the z-index doctrine and
-    // the view-transition open animation).
+    // the panel's own open animation).
     document.addEventListener("focusin", (event) => {
       const target = event.target;
       if (target !== this.#shellHost && !this.#shellHost.contains(target)) {
@@ -674,9 +656,8 @@ export class SettingsPanel {
    * content it shows can have moved while the panel was closed - so the
    * open flip notifies the active section explicitly. Sections whose data
    * churns between opens own their freshness here instead of re-rendering
-   * on every non-structural store write; the hook runs inside the open
-   * transition's update callback, so the new snapshot paints the fresh
-   * content rather than the stale one.
+   * on every non-structural store write; the hook runs synchronously during
+   * the open flip, before the new snapshot paints the fresh content.
    */
   onSectionActivate(section, callback) {
     if (!section) {
@@ -1093,25 +1074,6 @@ export class SettingsPanel {
    *  containment handler (one query, one fallback, one vocabulary). */
   #focusFallback() {
     return this.#root.querySelector(".pf-panel-tab-active") || this.#closeButton;
-  }
-
-  #runWithViewTransition(update, type) {
-    // The floor guarantees startViewTransition (Chromium 111+): one arm, the
-    // UA clips the animation itself whenever it must (reduced motion,
-    // overlapping transitions) while `update` always drives the DOM flip.
-    // The flips carry their direction as a view-transition type and the
-    // sheet's :active-view-transition-type() rules key the directional
-    // motion on it - the vocabulary the earlier panel verdict recorded with
-    // no reader now has one (the Chromium 158 floor probes
-    // :active-view-transition-type() true mid-flight and false after; the
-    // typed face is the closure, not the redesign decision itself).
-    const transition = document.startViewTransition({ types: [type], update });
-    // An overlapping open/close skips the older transition by design; the
-    // browser then rejects `ready` (and settles `finished`), and those
-    // rejections must not surface as unhandled promise errors in user
-    // consoles.
-    transition.ready.catch(() => {});
-    transition.finished.catch(() => {});
   }
 }
 

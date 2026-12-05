@@ -59,10 +59,19 @@ What still works and is pinned by the `menus` battery row: the types are real
 (`ViewTransition.types` is a live `ViewTransitionTypeSet`), the sheet carries
 readers for both words, and the resting ink is byte-identical across the flip.
 
-What does not work: the motion. If directional panel motion is wanted on this
-floor it must come from something a shadow root can animate — e.g. a
-class/`@starting-style`-driven enter/leave animation on `.pf-panel` itself, or a
-light-DOM surface. This is open for direction; it is not fixed.
+The motion now comes from a shadow-root-safe surface: `.pf-panel` carries its
+own class-driven transitions. The closed base rule is the exit pose on
+`--pf-ease-out`, `.pf-open` is the enter spec on `--pf-ease-bounce`, and
+`@starting-style` sets the from-below start — CSS reads the transition from the
+after-change style, so each direction gets its own duration **and** curve while
+the endpoint pose and ink stay identical. `open()`/`close()` flip synchronously
+(no UA-scheduled callback, so no destroy-between-scheduling race). The
+view-transition surface (`view-transition-name`, the `::view-transition-*`
+keyframes, the typed `:active-view-transition-type()` rules, and the
+`startViewTransition` wrapper) was removed wholesale. The lesson: on 158, a
+view-transition-driven effect that targets a shadow-root element is dead on
+arrival — animate the element's own CSS instead, or move the surface to the
+light DOM.
 
 Other shipped view-transition facts:
 

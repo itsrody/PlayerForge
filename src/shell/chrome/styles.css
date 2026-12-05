@@ -639,12 +639,17 @@
 
     /* - Panel (universal shell panel) - */
     /* Dark sheet centered on the shell on both axes via auto margins. Open/close
-       flips display via the pf-open class (allow-discrete) and fades opacity in
-       place - a pure fade, no motion; Esc and outside-click dismissal are
-       JS-owned in panel.js. Density adapts to the *shell* (not the viewport)
-       via the 330px container rule in the stage-true tail at the end of this
-       scope; the panel is its own inline-size container, so the rule is
-       self-referential by construction. */
+       is a plain class flip carrying its own directional motion: the closed
+       base pose below is the exit target with the plain ease-out, while
+       .pf-open carries the enter spec on the bounce curve and @starting-style
+       sets the from-below pose (probe: Chromium 158's startViewTransition
+       captures light DOM only, so no pf-panel view-transition group is ever
+       created for this shadow-root panel - the class flip is the whole
+       surface). Esc and outside-click dismissal are JS-owned in panel.js.
+       Density adapts to the *shell* (not the viewport) via the 330px
+       container rule in the stage-true tail at the end of this scope; the
+       panel is its own inline-size container, so the rule is self-referential
+       by construction. */
     .pf-panel {
       container-type: inline-size;
       container-name: pf-panel;
@@ -665,11 +670,15 @@
       padding: 0;
 
       /* Closed by default; @starting-style keys off the display flip. Centered
-         on the shell host via auto margins (no translate), so the open/close
-         animation is a pure opacity fade. Breakpoint modes override the
-         inset placement directly. The inset tracks the fullscreen safe area
-         (zero while windowed), so auto margins center the sheet within the
-         visible display rather than under a cutout. */
+         on the shell host via auto margins (the margin lane, not translate -
+         translate carries the motion), so the sheet is free to arrive from
+         below. The base pose here is the EXIT target with the plain ease-out;
+         .pf-open carries the enter spec on the bounce curve (CSS reads the
+         transition from the after-change style, so each direction gets its
+         own curve). Breakpoint modes override the inset placement directly.
+         The inset tracks the fullscreen safe area (zero while windowed), so
+         auto margins center the sheet within the visible display rather than
+         under a cutout. */
       display: none;
       inset: var(--pf-safe-top) var(--pf-safe-right) var(--pf-safe-bottom) var(--pf-safe-left);
       margin: auto;
@@ -695,11 +704,13 @@
       opacity: 0;
       translate: 0 12px;
       scale: 0.98;
+      /* Exit lane: the closing flip's after-change style is this base rule, so
+         the sink-back runs on the plain ease-out. */
       transition:
-        opacity var(--pf-ease-duration) var(--pf-ease-curve),
-        translate var(--pf-ease-duration) var(--pf-ease-curve),
-        scale var(--pf-ease-duration) var(--pf-ease-curve),
-        display var(--pf-ease-duration) allow-discrete;
+        opacity var(--pf-ease-out),
+        translate var(--pf-ease-out),
+        scale var(--pf-ease-out),
+        display var(--pf-ease-out) allow-discrete;
 
       &.pf-open {
         display: block;
@@ -707,8 +718,15 @@
         translate: 0 0;
         scale: 1;
         will-change: opacity, translate, scale;
-        view-transition-name: pf-panel;
         pointer-events: auto;
+        /* Enter lane: the opening flip's after-change style is this rule, so
+           the arrival runs on the bounce curve (this transition wins over the
+           base while .pf-open holds). */
+        transition:
+          opacity var(--pf-ease-bounce),
+          translate var(--pf-ease-bounce),
+          scale var(--pf-ease-bounce),
+          display var(--pf-ease-bounce) allow-discrete;
       }
 
       /* Single header row: [segmented tabs] [close]. It is the panel's control
@@ -1733,7 +1751,10 @@
     /* @starting-style for the panel's open transition. Keyed separately so it
        parses cleanly whether the browser supports the display transition or not.
        Scoped to the HUD subtree like the rest of the surface, so the starting
-       state stays as contained as the panel's own rules. */
+       state stays as contained as the panel's own rules. This is the from-below
+       pose the bounce curve overshoots into (the probe-confirmed enter start;
+       the exit is the base rule's own pose - no separate starting style needed
+       because the after-change style for a close is the base). */
     @starting-style {
       .pf-panel.pf-open {
         opacity: 0;
@@ -1741,48 +1762,5 @@
         scale: 0.98;
       }
     }
-  }
-
-  /* View Transition for the settings panel (startViewTransition and the
-     ::view-transition-* pseudo-element pair, both part of the Chromium
-     floor). Scoped via view-transition-name on .pf-panel.pf-open; the
-     pseudo-element layers cross-fade with a subtle scale on entry and a
-     reverse on exit. */
-  ::view-transition-old(pf-panel) {
-    animation: pf-panel-fade-out var(--pf-ease-out);
-  }
-  ::view-transition-new(pf-panel) {
-    animation: pf-panel-fade-in var(--pf-ease-bounce);
-  }
-  @keyframes pf-panel-fade-out {
-    from { opacity: 1; transform: scale(1); }
-    to   { opacity: 0; transform: scale(0.96); }
-  }
-  @keyframes pf-panel-fade-in {
-    from { opacity: 0; transform: scale(0.96); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-  /* Directional panel motion (view-transition types): the flips carry
-     pf-panel-open / pf-panel-close and these rules are their reader - open
-     arrives from below with the bounce curve, close sinks back with the
-     plain ease-out, so the two directions differ in distance and curve, not
-     just in which snapshot pair exists. The un-typed pair above stays as the
-     fallback for any future flip the call sites leave untyped. Endpoint pose
-     of the panel is identical in both directions and no ink moves: the
-     redesign decision is motion-lane only (AGENTS §4 record, R9 asserted in
-     menus.mjs - the spectral ink row rides the unchanged tokens). */
-  :root:active-view-transition-type(pf-panel-open)::view-transition-new(pf-panel) {
-    animation: pf-panel-open-in var(--pf-ease-bounce);
-  }
-  :root:active-view-transition-type(pf-panel-close)::view-transition-old(pf-panel) {
-    animation: pf-panel-close-out var(--pf-ease-out);
-  }
-  @keyframes pf-panel-open-in {
-    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.99); }
-    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-  }
-  @keyframes pf-panel-close-out {
-    from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    to   { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.975); }
   }
 }

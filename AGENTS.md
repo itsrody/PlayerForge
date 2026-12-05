@@ -1357,22 +1357,17 @@ iframes, same-origin and cross-origin:
   two legacy names (`pf:first-run`, `firstRun`) its boot absorbs and
   sweeps once — all three spelled in exactly that migration line),
   `panel.js` (the `Panel` builder + settings/history section renderers;
-  `startViewTransition` runs `{ types: [PANEL_VT_TYPES.open|close], update }`
-  — the flips carry their direction as a view-transition type and the sheet's
-  `:active-view-transition-type()` rules key directional motion on them:
-  open arrives from below on the bounce curve, close sinks back on the plain
-  ease-out, endpoint pose identical, ink untouched (the redesign-verdict
-  ledger's earlier
-  "types with no CSS reader" record closed its adoption on reader-absence;
-  Firefox 161 ships both faces and the reader landed with the redesign
-  decision — the un-typed `::view-transition-old/new(pf-panel)` pair stays
-  as the fallback for any future untyped flip). The UA schedules
-  each flip's update callback on its own clock, so both flips are
-  null-guarded against the destroy-between-scheduling-and-callback window
-  (a shell destroyed mid-flight nulls the DOM refs before the UA runs the
-  update; an unguarded throw there rejects `updateCallbackDone`/`finished`
-  unhandled — the media case proves the race with a 120ms-delayed spy and
-  a +30ms destroy-readopt); the open-restore
+  open/close is a plain synchronous class flip — the sheet carries the
+  directional motion itself (styles.css): the closed base rule is the exit
+  pose on the plain ease-out, `.pf-open` is the enter spec on the bounce
+  curve, and `@starting-style` supplies the from-below start, so the two
+  directions differ in duration AND curve, endpoint pose identical, ink
+  untouched (the redesign-verdict ledger's directional motion shipped first
+  as view-transition types, then was re-expressed here: a probe on Chromium
+  158 measured `startViewTransition` capturing LIGHT DOM only, so the
+  shadow-root panel never produced a `::view-transition` group and the
+  type-keyed rules painted nothing — the class flip is the whole motion
+  surface). The flip is synchronous, so the open-restore
   and containment focus fallback share one `#focusFallback()`;
   the product sections return their instances into the shell's
   section-handle table — the `PANEL_SECTIONS` entries are the build *and*
@@ -2290,19 +2285,31 @@ SHIPPED — `corner-shape` (the squircle HUD radii stay unclaimable),
 reflection probe corrected: the attribute ships (the first check compared
 the wrong default value). **Adopted: directional panel motion** — the
 one closure on the ledger the floor now unblocked, the frame model's own
-vocabulary completing itself rather than a new feature: the panel flips
-carry `PANEL_VT_TYPES` (open `pf-panel-open`, close `pf-panel-close`) and
-the sheet's `:active-view-transition-type()` rules key route-specific
-motion on them — open arrives from below on `--pf-ease-bounce`, close
-sinks back on `--pf-ease-out`; endpoint pose identical in both
-directions, zero ink movement (R1/R4/R6 untouched, no gradient, no
-backdrop-filter — the panel motion is a motion-lane change only), and
-the un-typed `::view-transition-old/new(pf-panel)` pair stays as the
-fallback for any future untyped flip. R9 asserted at full depth in the
-menus case: types delivered per flip (spy on the real
-`startViewTransition`), both type words consumed by the sheet, and the
-panel's computed surface/border ink pinned identical across the motion
-endpoints. Staying open on the ledger until their own product direction:
+vocabulary completing itself rather than a new feature: the panel's
+open/close flips carry route-specific motion — open arrives from below on
+`--pf-ease-bounce`, close sinks back on `--pf-ease-out`; endpoint pose
+identical in both directions, zero ink movement (R1/R4/R6 untouched, no
+gradient, no backdrop-filter — the panel motion is a motion-lane change
+only). **Re-expressed on the Chromium floor (later batch):** the first
+shape rode `startViewTransition` + typed `::view-transition-*` rules, and a
+real-bundle probe measured Chromium 158 capturing **light DOM only** — the
+panel lives in the `PfShellHost` shadow root, so no `pf-panel`
+`::view-transition` group was ever created and neither the typed nor the
+un-typed rules painted. The motion is now the sheet's own CSS on
+`.pf-panel`: the closed base rule is the exit pose with `--pf-ease-out`,
+`.pf-open` carries the enter spec with `--pf-ease-bounce`, and
+`@starting-style` supplies the from-below start — CSS reads the transition
+from the after-change style, so each direction still gets its own curve.
+The VT surface (`view-transition-name`, the `::view-transition-*`
+keyframes, the `:active-view-transition-type()` rules, `PANEL_VT_TYPES`,
+and the `startViewTransition` wrapper) was removed wholesale; `open()` /
+`close()` flip synchronously. R9 asserted at full depth in the menus case:
+the two lanes' computed transition specs differ in duration AND curve with
+all four motion properties in both, the sheet carries the
+`@starting-style` start, and the panel's computed surface/border ink stays
+pinned identical across the motion endpoints; the media case witnesses the
+synchronous flip plus an immediate destroy-readopt leaving no stray state.
+Staying open on the ledger until their own product direction:
 pointer-anchored readouts (which would CREATE the first
 JS-positioned consumer for anchor positioning), balance/trims, steppers'
 `field-sizing`, history `scroll-snap`, `zoom` density. (Scrollbars
@@ -4060,7 +4067,12 @@ stop at the first failure:
   parsed whole), harvest-seeded
   reboot), `media` (stream, gesture events, kernel re-anchoring onto a
   replacement video, the containment re-wrap (a second SDK container — the
-  destroy-readopt seam, one shell ends in the new home), the one-main
+  destroy-readopt seam, one shell ends in the new home), the panel
+  flip-race row (the panel's close flips synchronously inside the Escape
+  keydown — `pf-open` is gone when the dispatch returns, no UA-scheduled
+  callback — and a shell destroy immediately after leaves the old host
+  disconnected while the video re-adopts at the new home through the
+  re-parent seam), the one-main
   refusal row (a second Plyr wrapper with a second video appended while the
   main is live → still exactly one shell, the second video unstamped — a
   refusal is an absence, so the row samples to a stable no-adoption), the
@@ -4075,11 +4087,16 @@ stop at the first failure:
   floor-real), `menus` (menu command → panel effect; the targeted
   reset row seeds a non-default color filter and proves the bare command
   restores it — no panel involved, and the directional-motion row: the
-  panel flips spy-deliver their view-transition types (open=
-  `pf-panel-open`, close=`pf-panel-close`), the HUD sheet carries a
-  `:active-view-transition-type()` reader for both words, and the R9 ink
-  pin rides the row (the panel's computed surface/border identical
-  before-open vs after-close — motion-lane-only, asserted at full depth);
+  panel's two lanes are asserted as computed transition specs on
+  `.pf-panel` itself — enter (while `.pf-open` holds) carries the bounce
+  curve on the enter duration while the closed base rule carries the
+  plain ease-out on the exit duration, both lanes naming all four motion
+  properties (opacity/translate/scale/display), the sheet carrying the
+  `@starting-style` from-below start, and the R9 ink pin riding the row
+  (the panel's computed surface/border identical before-open vs
+  after-close — motion-lane-only, asserted at full depth; the view-
+  transition surface this once spied was inert on Chromium 158 — see §4's
+  re-expression record);
   the trim row: a seeded section label's computed
   `text-box-trim: trim-both` / `text-box-edge: cap alphabetic` serializations
   plus a zoom-immune height ratio band (`h/fs` bounds hold across the zoom

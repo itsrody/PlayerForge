@@ -189,23 +189,29 @@ export async function run({ session, boot }) {
   });
   await sleep(220);
 
-  // The directional panel motion: the flips carry their direction as a
-  // view-transition type (pf-panel-open / pf-panel-close), the HUD sheet's
-  // :active-view-transition-type() rules are their reader, and the motion
-  // rides the R9 ink unchanged (the redesign decision is motion-lane only).
-  // Measured here: the types the two real flips deliver (spy on
-  // startViewTransition wrapping the real call), the sheet's consumption of
-  // both type words, and the panel's ink pins across open/animated close
-  // (before vs during-move vs after-move computed colors).
-  const typed = await session.evalAsync(async function main(done) {
-    const orig = document.startViewTransition.bind(document);
-    const flips = [];
-    document.startViewTransition = (opts) => {
-      flips.push((opts && opts.types && opts.types.join(",")) || String(opts && opts.types));
-      return orig(opts);
-    };
+  // The directional panel motion is the sheet's own CSS on .pf-panel, not a
+  // view transition: the closed base rule is the exit pose on the plain
+  // ease-out, .pf-open is the enter pose on the bounce curve (CSS reads the
+  // transition from the after-change style, so each direction gets its own
+  // curve), and the @starting-style block supplies the from-below start.
+  // Probe: Chromium 158's startViewTransition captures light DOM only, so the
+  // shadow-root panel never produced a ::view-transition group - the earlier
+  // type-keyed rules painted nothing. Measured here: the two lanes' computed
+  // transition specs are genuinely asymmetric (different duration AND curve,
+  // all four motion properties in both), the sheet carries the @starting-style
+  // start, and the ink stays pinned across open/close (R9 - the redesign
+  // decision is motion-lane only, so endpoint pose must not move).
+  const motion = await session.evalAsync(async function main(done) {
     const host = document.querySelector(".pf-shell");
     const panelEl = () => host?.shadowRoot?.querySelector(".pf-panel");
+    const specOf = (el) => {
+      const cs = getComputedStyle(el);
+      return {
+        props: cs.transitionProperty,
+        durations: cs.transitionDuration,
+        curves: cs.transitionTimingFunction
+      };
+    };
     const inkOf = () => {
       const p = panelEl();
       if (!p) return null;
@@ -228,35 +234,48 @@ export async function run({ session, boot }) {
       opened = await until(isOpen, 2000);
     }
     if (!opened) {
-      done({ ok: false, why: "panel never opened via the gesture event", flips: flips.join(" ; ") });
+      done({ ok: false, why: "panel never opened via the gesture event" });
       return;
-    }    const inkBefore = inkOf();
+    }
+    // Enter lane: while .pf-open holds, its rule wins the cascade.
+    const enter = specOf(panelEl());
+    const inkBefore = inkOf();
     const closeBtn = panelEl()?.querySelector(".pf-panel-close");
-    if (!closeBtn) { done({ ok: false, why: "no close button", flips: flips.join(" ; ") }); return; }
+    if (!closeBtn) { done({ ok: false, why: "no close button" }); return; }
     closeBtn.click();
     const closed = await until(() => !panelEl()?.classList.contains("pf-open"), 2000);
     const inkAfter = inkOf();
-    // The sheet consumption: the HUD sheet (adopted sheets + page style
-    // elements) must carry a reader for both type words.
-    const sheetText = [...document.styleSheets, ...document.adoptedStyleSheets ?? []]
+    // Exit lane: the closed base rule is the after-change style of a close.
+    const exit = specOf(panelEl());
+    // The sheet reader: the @starting-style start block must ride the sheet
+    // (adopted sheets + page style elements).
+    const sheetText = [...document.styleSheets, ...(document.adoptedStyleSheets || [])]
       .map((sheet) => { try { return [...sheet.cssRules].map((r) => r.cssText).join("\n"); } catch { return ""; } })
       .join("\n");
-    const consumesOpen = sheetText.includes(":active-view-transition-type(pf-panel-open)");
-    const consumesClose = sheetText.includes(":active-view-transition-type(pf-panel-close)");
+    const hasStarting = sheetText.includes("@starting-style") && sheetText.includes(".pf-panel.pf-open");
+    const covers = (spec) => ["opacity", "translate", "scale", "display"]
+      .every((prop) => spec.props.includes(prop));
+    const lanesDiffer = enter.durations !== exit.durations && enter.curves !== exit.curves;
+    const enterBounce = enter.curves.includes("cubic-bezier(0.34, 1.56, 0.64, 1)");
+    const exitOut = exit.curves.includes("cubic-bezier(0.4, 0, 1, 1)");
     done({
-      ok: flips[0] === "pf-panel-open" && flips[1] === "pf-panel-close"
-        && consumesOpen && consumesClose && opened && closed && inkBefore === inkAfter,
-      flips: flips.join(" ; "),
-      consumesOpen, consumesClose, opened, closed,
+      ok: opened && closed && hasStarting && lanesDiffer
+        && covers(enter) && covers(exit) && enterBounce && exitOut
+        && inkBefore === inkAfter,
+      opened, closed, hasStarting, lanesDiffer,
+      enterProps: enter.props, exitProps: exit.props,
+      enterDurations: enter.durations, exitDurations: exit.durations,
+      enterCurves: enter.curves, exitCurves: exit.curves,
+      enterBounce, exitOut,
       inkBefore, inkAfter
     });
   });
   rows.push({
-    name: "the panel flips carry directional view-transition types and the sheet reads them (ink unchanged)",
-    status: typed.ok === true ? "pass" : "fail",
-    note: typed.ok !== true
-      ? (typed.why ?? JSON.stringify(typed))
-      : "open=pf-panel-open close=pf-panel-close, both consumed, ink pinned",
+    name: "the panel carries its own directional motion: enter on the bounce curve, exit on the plain ease-out (@starting-style start, ink pinned)",
+    status: motion.ok === true ? "pass" : "fail",
+    note: motion.ok !== true
+      ? (motion.why ?? JSON.stringify(motion))
+      : "enter 0.25s bounce / exit 0.2s ease-out, all four motion props, @starting-style start, ink pinned",
     ms: null
   });
 

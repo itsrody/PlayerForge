@@ -846,103 +846,113 @@ export async function run({ session, boot }) {
     ms: null
   });
 
-  // The panel's open/close flights schedule their class flip through
-  // document.startViewTransition, whose update callback runs on the UA's own
-  // clock. A shell destroy landing between the scheduling and that callback
-  // must find the update callable null-guarded - otherwise the flip throws
-  // late and rejects updateCallbackDone/finished unhandled. Row: spy-wrap
-  // startViewTransition to hold every update behind a 120ms delay, open the
-  // panel (KeyS), close it (Escape), then tear the shell down synchronously
-  // through the destroy-readopt seam (a fresh moveBefore re-home) while the
-  // close flight is still pending (destroy at +30ms, update at +120ms).
-  // Every captured flight's updateCallbackDone AND finished must RESOLVE.
-  // The spy normalizes BOTH argument shapes: the panel's own contract is the
-  // object form ({ update } - see panel.js), a bare callback is spec-legal
-  // too; a spy that hands the object itself to the delay would stringify it
-  // into a timer-fire parse error (the "[object Object]" trap this row once
-  // tripped as "missing ] after element list").
-  const vtRace = await session.evalAsync(function main(done) {
-    const v0 = document.querySelector("#check-video-2");
-    if (!v0 || !v0.matches("[data-pf-shell]")) { done(null); return; }
+  // The panel's open/close is a synchronous class flip: opening adds pf-open
+  // and closing removes it in the same task as the gesture/escape that drove
+  // it - no UA-scheduled view-transition callback (the probe measured Chromium
+  // 158 capturing light DOM only, so the shadow-root panel never got a
+  // ::view-transition group; the class flip is the whole motion surface - see
+  // styles.css). Row: the close flip lands synchronously (pf-open is gone the
+  // instant the Escape dispatch returns), and a shell destroy immediately after
+  // leaves no stray state - the old host disconnects and the video re-adopts at
+  // the new home through the re-parent seam. The row quarantines the refusal
+  // row's competing candidate so the destroy-readopt subject is the page's only
+  // qualifying video (the seed-walk recovery race is the refusal-recovery row's
+  // job, not this one's).
+  const flipRace = await session.evalAsync(function main(done) {
+    // Witness whichever video carries the stamp (v0 is the running shell's
+    // video; the fixture's original #check-video left in the re-anchor row).
+    const v0 = document.querySelector("video[data-pf-shell]");
+    if (!v0) { done(null); return; }
+    // Isolate the destroy-readopt subject from the refusal row's second
+    // qualifying candidate (#check-video-3, appended earlier in document
+    // order). A shell destroy re-arms the full discovery tap, and its seed
+    // walk adopts the DOC-ORDER-FIRST qualifying video - that rival - before
+    // #onRewrap's explicit re-adopt can re-stamp v0, so v0 would never
+    // re-adopt (the registry-empty recovery race this row is NOT about; the
+    // refusal-recovery row covers it on purpose). A detached video is
+    // invisible to both the seed walk and the media-event tap, so quarantine
+    // the rival stage for this row's window and restore it before the next
+    // row needs it back.
+    const rival = v0.id === "check-video-3" ? null : document.querySelector("#check-video-3");
+    const rivalStage = rival && rival.closest(".plyr");
+    const rivalParent = rivalStage && rivalStage.parentNode;
+    const rivalNext = rivalStage && rivalStage.nextSibling;
+    rivalStage?.remove();
+    let restored = false;
+    const restoreRival = () => {
+      if (!restored && rivalStage && rivalParent) {
+        restored = true;
+        rivalParent.insertBefore(rivalStage, rivalNext);
+      }
+    };
     // The engine disowns hotkeys on an ended video (#isActive: readyState>0
     // && !ended), and this row lands near the fixture's 12s end, wherever
     // earlier rows left playback - loop keeps the arbitration row-shape as
     // "one live engine" instead of a race with the fixture's clock.
     v0.loop = true;
-    const out = { flights: 0, callbacks: "", finished: "", destroyed: "", adopted: "", reason: "" };
-    const flights = [];
-    const orig = document.startViewTransition;
-    document.startViewTransition = (input) => {
-      const update = typeof input === "function" ? input : input?.update;
-      const t = orig.call(document, () => { setTimeout(update, 120); });
-      flights.push(t);
-      return t;
-    };
+    const out = { closedSync: "", destroyed: "", adopted: "", reason: "" };
     let dead = false;
     const finish = (patch) => {
-      document.startViewTransition = orig;
       if (!dead) {
         dead = true;
+        restoreRival();
         Object.assign(out, patch);
         done(out);
       }
     };
+    const panelOf = () => {
+      const host = document.querySelector(".pf-shell");
+      return host && host.shadowRoot && host.shadowRoot.querySelector(".pf-panel");
+    };
     // Open: KeyS rides the input table's panel row (the engine dispatches the
-    // semantic panel event); the pf-open flip is INSIDE the delayed update.
+    // semantic panel event); the synchronous flip adds pf-open.
     document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", bubbles: true }));
     const openDeadline = Date.now() + 6000;
     const openTick = () => {
-      const host = document.querySelector(".pf-shell");
-      const panel = host && host.shadowRoot && host.shadowRoot.querySelector(".pf-panel");
+      const panel = panelOf();
       if (!panel || !panel.classList.contains("pf-open")) {
         if (Date.now() < openDeadline) setTimeout(openTick, 120);
         else finish({ reason: "panel never opened" });
         return;
       }
-      // Close: the per-open dismissal keydown schedules a close flight whose
-      // update is delayed 120ms.
+      // Close: the per-open dismissal keydown drives close() synchronously
+      // inside the dispatch (CloseWatcher close delivers inside the keydown),
+      // so the flip is already done when dispatchEvent returns.
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-      // +30ms: still inside the close flight's window - tear the shell down
-      // synchronously through the re-parent seam.
-      setTimeout(() => {
-        const stage = document.createElement("div");
-        stage.className = "plyr";
-        stage.setAttribute("data-plyr", "");
-        stage.style.cssText = "position:absolute;left:0;top:740px;width:1280px;height:720px;";
-        stage.innerHTML = "<div class=\"plyr__video-wrapper\" style=\"width:100%;height:100%\"></div>";
-        document.body.append(stage);
-        const oldHost = document.querySelector(".pf-shell");
-        stage.querySelector(".plyr__video-wrapper").moveBefore(v0, null);
-        setTimeout(() => {
-          // The destroy-readopt may have re-attached a NEW shell host within
-          // this window, so the witness is the OLD host's disconnection -
-          // not a momentary shell-count shape.
-          out.destroyed = oldHost && !oldHost.isConnected ? "gone" : "host still attached";
-        }, 80);
-        setTimeout(() => {
-          out.adopted = v0.matches("[data-pf-shell]") ? "re-adopted" : "not yet";
-          out.flights = flights.length;
-          if (!flights.length) {
-            finish({ reason: "no view transitions captured - the race was never exercised" });
-            return;
-          }
-          Promise.all(flights.flatMap((t) => [t.updateCallbackDone, t.finished])).then(
-            () => finish({ callbacks: "resolved", finished: "resolved" }),
-            (err) => finish({
-              callbacks: "rejected",
-              finished: "rejected",
-              reason: String(err && err.message || err)
-            })
-          );
-        }, 1100);
-      }, 30);
+      const after = panelOf();
+      out.closedSync = after && !after.classList.contains("pf-open") ? "sync" : "still-open";
+      // Immediately tear the shell down through the re-parent seam.
+      const stage = document.createElement("div");
+      stage.className = "plyr";
+      stage.setAttribute("data-plyr", "");
+      stage.style.cssText = "position:absolute;left:0;top:740px;width:1280px;height:720px;";
+      stage.innerHTML = "<div class=\"plyr__video-wrapper\" style=\"width:100%;height:100%\"></div>";
+      document.body.append(stage);
+      const oldHost = document.querySelector(".pf-shell");
+      stage.querySelector(".plyr__video-wrapper").moveBefore(v0, null);
+      const adoptDeadline = Date.now() + 6000;
+      const adoptTick = () => {
+        out.destroyed = oldHost && !oldHost.isConnected ? "gone" : "host still attached";
+        if (v0.matches("[data-pf-shell]")) {
+          out.adopted = "re-adopted";
+          finish({});
+          return;
+        }
+        if (Date.now() < adoptDeadline) {
+          setTimeout(adoptTick, 120);
+          return;
+        }
+        out.adopted = "not yet";
+        finish({});
+      };
+      setTimeout(adoptTick, 80);
     };
     openTick();
   });
   rows.push({
-    name: "panel flight vs destroy: a shell destroyed mid-flight leaves every view transition resolving (null-guarded late update)",
-    status: vtRace && vtRace.flights >= 2 && vtRace.destroyed === "gone" && vtRace.callbacks === "resolved" && vtRace.finished === "resolved" ? "pass" : "fail",
-    note: vtRace ? JSON.stringify(vtRace) : "no stamped video to move",
+    name: "panel close is a synchronous flip; a shell destroy immediately after leaves the old host gone and the video re-adopts",
+    status: flipRace && flipRace.closedSync === "sync" && flipRace.destroyed === "gone" && flipRace.adopted === "re-adopted" ? "pass" : "fail",
+    note: flipRace ? JSON.stringify(flipRace) : "no stamped video to move",
     ms: null
   });
 
@@ -953,8 +963,9 @@ export async function run({ session, boot }) {
   // edge re-arms the full tap, and its seed walk re-runs adoption on the
   // surviving candidate. Which video owns the shell when this row starts
   // is the seed walk's doc-order pick (the refusal-row's third appended
-  // FIRST, before the vtRace stage that holds video2), so the row removes
-  // whoever owns it and expects the OTHER video - each of which sat in a
+  // FIRST, before the flip-race stage moved the stamped video into its own
+  // plyr wrapper), so the row removes whoever owns it and expects the OTHER
+  // video - each of which sat in a
   // refusal at some point in this case - to adopt in its place. The strand
   // shape (a refusal that survives its refusal with no recovery path) is
   // this row's fail.
@@ -967,9 +978,9 @@ export async function run({ session, boot }) {
     }
     const deadline = Date.now() + 9000;
     const ownerOf = () => document.querySelector(".pf-shell")?.parentNode?.querySelector("video")?.id ?? null;
-    // Phase 1: a stable one-shell state with a KNOWN owner (the vtRace
-    // teardown re-arms the seed; either video may hold the slot when this
-    // row starts, and the vtRace row's re-adopt read "not yet" at +1100ms).
+    // Phase 1: a stable one-shell state with a KNOWN owner (the flip-race
+    // teardown re-arms the seed; either video may hold the slot when this row
+    // starts).
     const removed = { id: null };
     const waitStable = () => {
       const owner = ownerOf();
