@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Print the current Chromium channel state next to this project's floor, plus
- * the release-note headings for every milestone from the floor through the
- * newest channel build.
+ * Print the current Chromium channel state (Mac and Android) next to this
+ * project's floor, plus the release-note headings for every milestone from the
+ * floor through the newest channel build.
  *
- * Sources: chromiumdash `fetch_releases` (Mac) and chromestatus
+ * Sources: chromiumdash `fetch_releases` (Mac and Android) and chromestatus
  * `/release-notes/<n>` (server-rendered). No dependency on Chrome itself.
  *
  *   node .opencode/skills/chromium/scripts/chromium-status.mjs [--features]
@@ -15,6 +15,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const CHANNELS = ["Stable", "Beta", "Dev", "Canary"];
+const PLATFORMS = [
+  { name: "Mac", num: 4 },
+  { name: "Android", num: 3 }
+];
 
 const majorOf = (v) => Number(String(v).split(".")[0]);
 
@@ -28,18 +32,24 @@ async function floor() {
   }
 }
 
-async function channel(name) {
-  const url = `https://chromiumdash.appspot.com/fetch_releases?channel=${name}&platform=Mac&num=4`;
+async function channel(name, platform) {
+  // `Android` is the working Android query; `AndroidWebView` answers HTTP 400.
+  const url = `https://chromiumdash.appspot.com/fetch_releases?channel=${name}&platform=${platform.name}&num=${platform.num}`;
   const res = await fetch(url);
-  if (!res.ok) return { name, versions: [], error: `HTTP ${res.status}` };
+  if (!res.ok) return { name, platform: platform.name, versions: [], error: `HTTP ${res.status}` };
   const rows = await res.json();
   return {
     name,
+    platform: platform.name,
     versions: rows.map((r) => ({
       version: r.version,
       date: r.time ? new Date(r.time).toISOString().slice(0, 10) : null
     }))
   };
+}
+
+async function platformChannels(platform) {
+  return Promise.all(CHANNELS.map((name) => channel(name, platform)));
 }
 
 async function headings(milestone) {
@@ -63,26 +73,35 @@ async function headings(milestone) {
 }
 
 const floorMajor = await floor();
-const channels = await Promise.all(CHANNELS.map(channel));
-const stableMajor = majorOf(channels[0].versions[0]?.version ?? 0);
+const byPlatform = await Promise.all(PLATFORMS.map(platformChannels));
+const [macChannels] = byPlatform;
+const stableMajor = majorOf(macChannels[0].versions[0]?.version ?? 0);
 
 console.log(`floor: chromium ${floorMajor ?? "<unknown>"}   (esbuild target)`);
-for (const c of channels) {
-  const v = c.versions[0];
-  console.log(`${c.name.padEnd(7)} ${v ? `${v.version}  (${v.date})` : c.error ?? "unavailable"}`);
+
+for (let i = 0; i < PLATFORMS.length; i++) {
+  const platform = PLATFORMS[i];
+  console.log(`\n${platform.name}`);
+  for (const c of byPlatform[i]) {
+    const v = c.versions[0];
+    console.log(
+      `  ${c.name.padEnd(7)} ${v ? `${v.version}  (${v.date})` : c.error ?? "unavailable"}`
+    );
+  }
 }
+
 if (stableMajor && floorMajor) {
   const drift = stableMajor - floorMajor;
   console.log(
     drift > 0
-      ? `drift:   stable is ${drift} milestone(s) above the floor — the floor does not move on its own`
-      : "drift:   none — stable is on the floor"
+      ? `\ndrift:   Mac stable is ${drift} milestone(s) above the floor — the floor does not move on its own`
+      : "\ndrift:   none — Mac stable is on the floor"
   );
 }
 
 if (process.argv.includes("--features")) {
   const newest = Math.max(
-    ...channels.flatMap((c) => c.versions.map((v) => majorOf(v.version))),
+    ...byPlatform.flat().flatMap((c) => c.versions.map((v) => majorOf(v.version))),
     0
   );
   const from = floorMajor ?? stableMajor;

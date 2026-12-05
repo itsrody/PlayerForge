@@ -176,6 +176,32 @@ hard navigation (a `Document`/`HTML` request), never on `history.pushState` /
 a URL-diffing MutationObserver, not re-injection. PlayerForge's `page.js` does
 not route-follow (AGENTS.md §3), so this is a known blind spot, not a bug.
 
+## Chromium 160 inject breakage: a `CustomEvent` bug, not a matcher tightening
+
+Violentmonkey issue #2760 (opened and closed 2026-12-04) reported `Bad pattern …`
+errors and mass injection failures right after a browser upgrade to Chromium 160.
+The maintainer (`tophf`) closed it with the record that matters:
+
+- The `Bad pattern` lines are **warnings that do not block matching or
+  execution**. There is no Chromium-160 match-pattern rejection.
+- The actual failure was an engine bug, **`crbug.com/589373187`**, "fixed just a
+  week ago" (≈ 2026-11-27) — builds without the fix fail to inject; builds with
+  it are fine.
+- Recorded workaround: an older browser build, or Violentmonkey's options →
+  **`Injection mode: content`** — which may break scripts that need the page's JS
+  environment.
+
+Consequences here:
+
+- **Nothing in the header is wrong or fixable.** `@match *://*/*` and all 24
+  `@exclude-match` patterns are already strict grammar; a header edit would be
+  cargo-culting a fix for an engine regression.
+- The floor (158) and Brave stable (158) / Beta and Nightly (159) do not carry
+  the bug; a Brave stable reaching 160+ would.
+- If a Chromium 160+ user reports "nothing injects", check the browser build for
+  the `crbug.com/589373187` fix and the injection mode before touching `src` or
+  the metadata block.
+
 ## GM API mapping the bundle relies on
 
 Eight grants, each with exactly one call-site family in `src`:
@@ -255,3 +281,10 @@ and has no dedicated caller.
   coordination machinery exists by design (AGENTS.md §2).
 - If a user reports "nothing happens", check the **Allow User Scripts** toggle and
   whether the manager was updated while the page was open, before touching code.
+  On a Chromium **160+** browser, also check the build for the
+  `crbug.com/589373187` fix and try `Injection mode: content` — that failure mode
+  is an engine/manager bug, not a header defect.
+- Brave for Android is a **flag-gated phase 1** (`brave://flags/#brave-android-extensions`):
+  tablets/foldables get the toolbar UI, phones run extensions with no entry
+  point. A mobile report should state which shape the user has before anything
+  else.

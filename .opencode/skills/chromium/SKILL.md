@@ -1,6 +1,6 @@
 ---
 name: chromium
-description: Reference for the Chromium platform surfaces PlayerForge runs on — the Chromium 158 floor, Brave/Chromium release channels and milestone notes (157–161), MV3 userscript injection through chrome.userScripts and the Violentmonkey 2.50 manager contract (metadata block, matching, GM APIs), the media element/MediaSession surface, the CSS engine features the HUD rides, and the V8 operator/measurement facts the tree is built on. Use when touching src/ engine claims, when a platform capability question comes up (is this shipped on the floor? is this Chromium-only? does MV3 allow it?), when a manager behavior or GM API signature matters, when a probe/battery needs the right harness, or when re-pricing a recorded native-operator decision.
+description: Reference for the Chromium platform surfaces PlayerForge runs on — the Chromium 158 floor, Brave/Chromium release channels (desktop and Android) and milestone notes (157–161), MV3 userscript injection through chrome.userScripts and the Violentmonkey 2.50 manager contract (metadata block, matching, GM APIs), the media element/MediaSession surface, the CSS engine features the HUD rides, and the V8 operator/measurement facts the tree is built on. Use when touching src/ engine claims, when a platform capability question comes up (is this shipped on the floor? is it Chromium-only? is it desktop-only vs Android? does MV3 allow it?), when a manager behavior or GM API signature matters, when a probe/battery needs the right harness, or when re-pricing a recorded native-operator decision.
 ---
 
 # Chromium, as this project rides it
@@ -33,15 +33,28 @@ Two laws bind everything in this skill:
 | Injection API | `chrome.userScripts.register` + `configureWorld({csp, messaging})` |
 | Bundle | `dist/playerforge.user.js` ~158 KB IIFE + `pfStyle` `@resource` |
 | Battery | 289 rows, ~108 s, `npm test` |
+| Channel parity | Android and desktop share the milestone schedule; both are mid-159 rollout on 2026-12-05 |
+| Brave stable | `v1.100.62` = Chromium `158.0.8127.108` — the floor is the shipping desktop engine today |
+| Brave for Android | extensions are a **flag-gated phase 1**, not plain support |
 
-Release channels on 2026-12-05 (chromiumdash, Mac):
+Release channels on 2026-12-05 (chromiumdash):
 
-- **Stable** `159.0.8154.59` rolling (Dec 2) over `158.0.8127.109`
-- **Beta** `160.0.8195.7`
-- **Dev** `161.0.8198.0`
-- **Canary** `161.0.8201.0`
-- Milestone schedule: 158 → Nov 17 2026, **159 → Dec 8 2026**, 160 → Jan 5 2027
-  (Beta), 161 → Jan 19 2027 (Dev; Beta Dec 16 2026)
+- **Stable** `159.0.8154.59` (Mac) / `159.0.8154.58` (Android) rolling (Dec 2)
+  over `158.0.8127.109` / `158.0.8127.108`
+- **Beta** `160.0.8195.7` (Mac) / `160.0.8195.6` (Android), Dec 2
+- **Dev** `161.0.8198.0`, Dec 4 (both platforms)
+- **Canary** `161.0.8201.0` (Mac, Dec 4) / `161.0.8202.0` (Android, Dec 5)
+- Milestone schedule: 158 → stable Nov 17 2026 (the floor), **159 → full stable
+  rollout Dec 8 2026** (rolling now), 160 → Beta since Dec 2 2026 (stable ≈ Jan 5
+  2027), 161 → Dev since Dec 4 2026 (Beta ≈ Dec 16 2026)
+
+Brave on the same date: stable `v1.100.62` = `158.0.8127.108`, Beta `v1.102.62`
+= `159.0.8154.59`, Nightly `v1.103.10` = `159.0.8154.59`. Read the release
+**name prefix** for the channel; GitHub's `prerelease` flag is false on Nightly
+tags too. Brave for Android's extensions UI is flag-gated
+(`brave://flags/#brave-android-extensions`, off by default; issue #59354):
+tablets/foldables get the toolbar, phones run extensions with no entry point —
+phase 2.
 
 The floor does not move when stable does. A floor raise is a deliberate batch
 (probe the floor, update `esbuild.config.mjs`, re-index floor-relative comments,
@@ -53,9 +66,9 @@ Load only what the question needs; each file is self-contained.
 
 | File | Load when |
 | --- | --- |
-| `references/platform-floor.md` | Floor policy, channel state, milestone schedule, harness/driver facts, what a floor raise requires |
-| `references/release-notes.md` | "Did N ship X?" — milestone 157/158/159/160/161 features with project relevance |
-| `references/userscripts-mv3.md` | Injection, worlds, CSP, `chrome.userScripts`, MV3 background/offscreen/DNR, the VM metadata block + matching decision, GM grant mapping and signatures |
+| `references/platform-floor.md` | Floor policy, Mac + Android channel state, Brave channels and Brave-for-Android extension reality, milestone schedule, harness/driver facts, what a floor raise requires |
+| `references/release-notes.md` | "Did N ship X?" — milestone 157/158/159/160/161 features with project relevance, plus the Android-vs-desktop gated-surface table |
+| `references/userscripts-mv3.md` | Injection, worlds, CSP, `chrome.userScripts`, MV3 background/offscreen/DNR, the VM metadata block + matching decision, the Chromium 160 `CustomEvent` injection watch, GM grant mapping and signatures |
 | `references/media-surface.md` | `HTMLMediaElement` writes, MediaSession bridge, rVFC, PiP, autoplay/policy errors, media pseudo-classes |
 | `references/css-engine.md` | Adopted sheets, `@scope`/`@property`/`@container`, view transitions, anchor positioning, HUD-law surfaces |
 | `references/js-and-v8.md` | The native-operator ledger on V8: what is a measured win, what is a recorded decline |
@@ -72,6 +85,12 @@ Any claim about the engine gets one of three treatments:
    `BrowserSession` from `check/lib/driver.mjs`, run it once, keep the JSON.
 3. **Never guess.** "Chromium supports X" without a floor reading is how inert
    CSS ships (the R4 `/ 1%` divisor, the pre-161 shadow-root capture limit).
+4. **Android claims get a second axis.** The gate has no device, so an Android
+   availability answer comes from chromiumdash build identity plus MDN BCD
+   (`chrome_android` vs `chrome`) and is labeled as such — see
+   `references/release-notes.md`'s Android-gated table. A desktop pass says
+   nothing about an Android-only surface (`viewport-fit`), and an Android absence
+   (`DocumentPictureInPicture`) is not a floor gap.
 
 Probe skeleton:
 

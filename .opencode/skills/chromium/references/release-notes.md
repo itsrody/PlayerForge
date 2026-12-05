@@ -90,6 +90,35 @@ do not re-add them as "not shipped".
 | Translator API on Android | none |
 | Protocol filtering changes | none |
 
+## Android-gated surfaces (`chrome_android` vs `chrome`)
+
+MDN BCD (`bcd.developer.mozilla.org/bcd/api/v0/current/<key>.json`, fetched
+2026-12-05) is the Android witness; the gate runs desktop Chrome, so these are
+the Android claims the skill makes without a device probe. `mirror` = same
+version as desktop.
+
+| Surface | Android | Desktop | Consequence for this tree |
+| --- | --- | --- | --- |
+| `DocumentPictureInPicture` | **absent** | 116 | no document PiP window on Android; PiP work goes through the video element only |
+| `requestPictureInPicture` / `disablePictureInPicture` / `pictureInPictureEnabled` | 105 | 69 | present well below the floor on both; `media.js`'s `pictureInPictureEnabled` guard is the right shape |
+| `MediaSession`, `setPositionState`, `setActionHandler` | 57 | 73 / 81 | the whole bridge API set sits below the floor on Android; nothing mobile-only to gate |
+| `ScreenOrientation.lock` / `unlock` | 38 | 38, **always throws `NotSupportedError`** | the fullscreen orientation-lock retirement was right on both platforms |
+| `meta viewport` `viewport-fit` | **135** | unsupported | `ensureViewportFitCover` is an Android-facing lever: inert on desktop, and the correct frame-side assertion where cutouts exist. BCD tracks the meta *value* (Chrome Android 135), which sits below the 158 floor, so the write is unconditional and safe |
+| `meta viewport` `interactive-widget` | **108** | unsupported | the recorded vv decline's reason stands — it redefaults the host page's keyboard layout and is Android-only, covering the keyboard alone |
+| `env(safe-area-inset-*)` | mirror (69) | 69 | reads `0px` without a cutout; the HUD rows emulate values with CDP `Emulation.setSafeAreaInsetsOverride` |
+| `VisualViewport`, `WakeLock`, `Scheduler.postTask`, `Scheduler.yield`, `CloseWatcher`, `moveBefore`, `requestVideoFrameCallback`, `Element.requestFullscreen` | mirror / parity | — | no Android-specific gap behind any recorded premise |
+
+Two rows actually change a decision:
+
+- **`viewport-fit` is Android-only.** The tree's `ensureViewportFitCover` runs on
+  every engine and is a no-op on desktop by construction — that is why it can be
+  the unconditional frame lever. A "dead CSS" objection would be wrong; it is a
+  runtime meta write whose effect exists only where cutouts do.
+- **`interactive-widget` is Android-only and covers the keyboard alone.** The
+  vv-mirror decline (AGENTS.md §4 redesign ledger) rejected it because it
+  redefaults the host page's whole keyboard layout and misses the overlay toolbar
+  and pinch zoom — BCD confirms it was never a desktop route either.
+
 ## How to use this table
 
 - "Shipped on N" ≠ available. Check N against 158 before proposing anything.
@@ -97,3 +126,7 @@ do not re-add them as "not shipped".
   prompt to re-read the recorded verdict, not to adopt.
 - A feature with no consumer is recorded here once; re-verifying it every
   milestone is wasted motion.
+- **"On Android" is a separate availability axis.** A row can ship on desktop
+  and be absent on Android (`DocumentPictureInPicture`) or the reverse
+  (`viewport-fit`); the Android-gated table above is the cross-milestone answer,
+  and a milestone note that names Android belongs there too.

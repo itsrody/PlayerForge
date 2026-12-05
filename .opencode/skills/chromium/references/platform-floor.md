@@ -8,7 +8,7 @@ Verified 2026-12-05 against chromiumdash (`fetch_releases`) and the
 | Surface | Value | Set where |
 | --- | --- | --- |
 | Engine floor | **Chromium 158** | `esbuild.config.mjs` → `target: ["chrome158"]` |
-| Product target | Brave desktop + Brave for Android (userscript manager surface) | `package.json` description, banner |
+| Product target | Brave desktop + Brave for Android (userscript manager surface; Android extensions are flag-gated phase 1 today) | `package.json` description, banner |
 | Reference engine | Google Chrome 158 (Chromium baseline the gate runs) | `check/lib/driver.mjs` |
 | Validated build | Chrome `158.0.8127.108` | `ensureChromiumDriver()` printout |
 | Manager | Violentmonkey **2.50+ (MV3)** | AGENTS.md §1, §5 |
@@ -32,29 +32,104 @@ mode to look for: one prose claim turned out **false** on the new floor
 (`TextTrack.prototype.oncuechange` absent on 159, present on 161). The fix was to
 keep the law and correct the reason, not to delete the paragraph.
 
-## Channel state (2026-12-05, Mac)
+## Channel state (2026-12-05)
+
+Android and desktop share one milestone schedule, so the two channel tables move
+together; only the maps and patch numbers differ.
+
+### Mac — the gate's platform
 
 | Channel | Versions (newest first) | Date |
 | --- | --- | --- |
-| Stable | `159.0.8154.59`, `159.0.8154.58`, `158.0.8127.109`, `158.0.8127.91`, `158.0.8127.108` | Dec 2 / Dec 2 / Dec 2 / Dec 1 / Dec 1 |
-| Beta | `160.0.8195.7`, `159.0.8154.33` | Dec 2 / Nov 24 |
-| Dev | `161.0.8198.0`, `160.0.8171.0` | Dec 4 / Nov 20 |
+| Stable | `159.0.8154.59`, `159.0.8154.58`, `158.0.8127.109`, `158.0.8127.91` | Dec 2 / Dec 2 / Dec 2 / Dec 1 |
+| Beta | `160.0.8195.7` | Dec 2 |
+| Dev | `161.0.8198.0` | Dec 4 |
 | Canary | `161.0.8201.0`, `161.0.8200.0`, `161.0.8199.2` | Dec 4 |
 
-Stable is mid-rollout: 159 has entered the stable channel at small percentage
-(`159.0.8154.58/.59`) while the fleet still receives `158.0.8127.109`. **The gate
-still runs 158**, so the floor is unaffected. When 159 rolls to 100%, the gate
-engine string changes but the floor does not, unless a floor-raise batch runs.
+### Android — the product's second platform
+
+| Channel | Versions (newest first) | Date |
+| --- | --- | --- |
+| Stable | `159.0.8154.58`, `158.0.8127.108`, `158.0.8127.94`, `158.0.8127.107` | Dec 2 / Dec 2 / Dec 1 / Dec 1 |
+| Beta | `160.0.8195.6` | Dec 2 |
+| Dev | `161.0.8198.0` | Dec 4 |
+| Canary | `161.0.8202.0` | Dec 5 |
+
+Stable is mid-rollout on **both** platforms: 159 has entered the stable channel at
+small percentage while the fleet still receives 158. **The gate still runs 158**,
+so the floor is unaffected — and because Android stable is in the same state, the
+158 floor is a real engine on the product's Android leg too, not a desktop-only
+construct. When 159 rolls to 100%, the gate engine string changes but the floor
+does not, unless a floor-raise batch runs.
+
+Probe note: `fetch_releases?platform=Android` is the working Android query;
+`platform=AndroidWebView` answers HTTP 400 — do not use it.
+
+## Brave channels (2026-12-05)
+
+Brave's release tags are synthetic and GitHub's `prerelease` flag is `false` on
+Nightly tags too, so read the **name prefix** (`Nightly` / `Beta` / `Release`),
+never `prerelease`, when classifying a channel.
+
+| Brave channel | Release (date) | Chromium |
+| --- | --- | --- |
+| Stable | `v1.100.62` (Dec 2) | `158.0.8127.108` |
+| Beta | `v1.102.62` (Dec 4) | `159.0.8154.59` |
+| Nightly | `v1.103.10` (Dec 5) | `159.0.8154.59` |
+
+Brave's maintainer line on 2026-12-05: "nightly and beta are on 159 currently,
+but stable is on 158." **Brave stable is on the floor**, so `target: ["chrome158"]`
+is the shipping desktop engine for the primary product browser today even though
+Chrome stable has begun its 159 rollout.
+
+### Brave for Android extensions: flag-gated phase 1
+
+From `brave-browser` issue #59354 (milestone `1.102.x - Beta`, closed 2026-11-19):
+
+- Chromium's extensions system is built in but **off by default** behind
+  `brave://flags/#brave-android-extensions`.
+- With the flag on: install from the Chrome Web Store, load unpacked, or `.crx`;
+  MV3 and MV2 both supported.
+- **Phase 1** — tablets and foldables get upstream's toolbar extensions UI;
+  phones get working extensions with **no UI entry point** (phone UI is phase 2).
+- `.crx` install works only by drag-drop onto `brave://extensions`; a dedicated
+  "Install crx" entry is planned.
+- Preview pages have no tab id, so extensions cannot message them.
+- Some extensions are incompatible (NTP-override ones such as TablissNG named).
+
+Write "Brave for Android supports userscripts" as a **flag-gated phase-1**
+surface, never as plain support: a tablet/foldable with the flag on can run
+Violentmonkey; a phone runs it with no toolbar entry.
+
+## Keeping up with stable (without moving the floor)
+
+The skill tracks the stable channel because channel state answers "can this user
+even have the API?", while the floor stays 158 until a floor-raise batch moves it.
+When a channel moves:
+
+1. `node .opencode/skills/chromium/scripts/chromium-status.mjs` prints Mac and
+   Android channels next to the floor, with the drift line (`--features` adds the
+   milestone note headings).
+2. Update the two channel tables here and the `Release channels` block in
+   `SKILL.md`; update `release-notes.md` when the new milestone's notes land.
+3. Do **not** edit `esbuild.config.mjs`, any floor-indexed `src` prose, or the
+   gate's browser expectation from a channel move. That is the floor-raise batch
+   above.
+
+Last refreshed: 2026-12-05 (chromiumdash `fetch_releases`, Brave GitHub tags).
 
 ## Milestone schedule
 
-From the `chromestatus.com/release-notes/<n>` titles:
+From the `chromestatus.com/release-notes/<n>` titles plus the channel builds
+observed on chromiumdash:
 
 - 157 — stable (prior milestone; history in `release-notes.md`)
 - **158 — stable Nov 17 2026 (current floor)**
-- 159 — stable Dec 8 2026
-- 160 — Beta Jan 5 2027
-- 161 — Dev Jan 19 2027; reaches Beta Dec 16 2026
+- 159 — rolling into stable now (`159.0.8154.x` builds dated Dec 2); full
+  rollout target Dec 8 2026
+- 160 — Beta since Dec 2 2026 (`160.0.8195.x`); stable target ≈ Jan 5 2027
+- 161 — Dev since Dec 4 2026 (`161.0.8198.0` / `161.0.8202.0` Canary); Beta
+  ≈ Dec 16 2026
 
 Do **not** use `chromiumdash/appspot.com/fetch_milestone_schedule?m=<n>` for a
 historical schedule: it ignores `m` and returns the current milestone's schedule.
@@ -76,6 +151,15 @@ historical schedule: it ignores `m` and returns the current milestone's schedule
 - Real fullscreen changes the **window size** on this harness
   (1440×900 → 800×600 on entry, restored on exit). Rows that need real fullscreen
   should assert against the post-entry viewport, not the booted one.
+- **There is no Android device in the loop.** The gate launches desktop Google
+  Chrome, so Android capability claims come from chromiumdash build identity plus
+  MDN BCD (`chrome_android` vs `chrome`) — see `release-notes.md`'s Android-gated
+  table — and are labeled that way. A desktop pass proves nothing about an
+  Android-only surface, and an Android-only surface (`viewport-fit`, cutouts) is
+  invisible to the battery.
+- Android cutout geometry has been measured only through CDP
+  `Emulation.setSafeAreaInsetsOverride` on this harness (the HUD safe-area probe);
+  there is no device leg to cross-check it against.
 - Fixture server listens on both `127.0.0.1` and `::1` (same handler, same port),
   so `http://localhost:P` is genuinely cross-origin to `http://127.0.0.1:P`
   with zero second server. Byte-range (206) support is load-bearing for seeks.
