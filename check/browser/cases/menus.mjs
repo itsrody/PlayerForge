@@ -1,4 +1,32 @@
 import { sleep } from "../../lib/driver.mjs";
+
+/**
+ * Responsive player page for the coarse-portrait containment row: the viewport
+ * meta is what makes CDP's mobile emulation report a real 390x844 layout
+ * viewport (without it the engine picks its own fallback width), and the
+ * full-bleed Plyr box is the 16:9 player box the panel slot lives in.
+ */
+const RESPONSIVE_PAGE = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+  .plyr { position: relative; width: 100%; height: 100%; }
+  #check-video { width: 100%; height: 100%; object-fit: contain; display: block; }
+</style>
+</head>
+<body>
+  <div class="plyr" data-plyr>
+    <div class="plyr__video-wrapper">
+      <video id="check-video" src="/check-video.mp4" preload="metadata" autoplay muted playsinline></video>
+    </div>
+  </div>
+</body>
+</html>`;
+
 /**
  * The GM menu is the userscript's only always-available surface (it exists
  * even on unbootable pages, which boot.mjs covers). Here the menu commands
@@ -356,6 +384,170 @@ export async function run({ session, boot }) {
     note: motion.ok !== true
       ? (motion.why ?? JSON.stringify(motion))
       : "enter 0.25s bounce / exit 0.2s ease-out, all four motion props, @starting-style start, ink pinned",
+    ms: null
+  });
+
+  // The active tab must not reshape the strip. Tabs are content-sized inside
+  // a `justify-content: space-evenly` flex row, so an active-state font-weight
+  // bump widens the active label, re-sizes its tab, and re-distributes every
+  // sibling: measured 2.4-4.3px per-tab width jitter across the four
+  // activations (check/.tmp/panel-fix-probe.json baseline; phone-320 2.6-3.7).
+  // The shipped cue is the capsule seat + accent color at weight 400; the row
+  // pins both halves - per-tab width drift under 0.6px across all four
+  // activations, and every active label reading weight 400. The motion row
+  // left the panel closed, so this row reopens it.
+  const jitter = await session.evalAsync(async function main(done) {
+    const host = document.querySelector(".pf-shell");
+    const shadow = host?.shadowRoot;
+    const panel = shadow?.querySelector(".pf-panel");
+    if (!panel) return done({ ok: false, why: "no panel" });
+    const isOpen = () => panel.classList.contains("pf-open");
+    if (!isOpen()) {
+      host.dispatchEvent(new CustomEvent("pf:gesture-panel", { detail: { method: "keyboard" } }));
+      const t0 = performance.now();
+      while (!isOpen() && performance.now() - t0 < 2000) {
+        await new Promise((r) => setTimeout(r, 60));
+      }
+    }
+    if (!isOpen()) return done({ ok: false, why: "panel never opened" });
+    const tabs = [...shadow.querySelectorAll(".pf-panel-tab")];
+    const capsule = shadow.querySelector(".pf-tab-capsule");
+    if (!tabs.length) return done({ ok: false, why: "no tabs" });
+    // The capsule animates translate + width; settle on that transitionend
+    // pair (a same-tab click produces no transition, hence the cap).
+    const settle = () => new Promise((resolve) => {
+      let pending = 2;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        capsule?.removeEventListener("transitionend", onEnd);
+        resolve();
+      };
+      const onEnd = (e) => {
+        if (e.target === capsule && (e.propertyName === "translate" || e.propertyName === "width")) {
+          pending -= 1;
+          if (pending <= 0) finish();
+        }
+      };
+      capsule?.addEventListener("transitionend", onEnd);
+      setTimeout(finish, 620);
+    });
+    const widths = {};
+    const activations = [];
+    for (const tab of tabs) {
+      tab.click();
+      await settle();
+      for (const t of tabs) {
+        const w = +t.getBoundingClientRect().width.toFixed(2);
+        (widths[t.dataset.title] ??= []).push(w);
+      }
+      const label = tab.querySelector(".pf-tab-label");
+      activations.push({
+        title: tab.dataset.title,
+        active: tab.classList.contains("pf-panel-tab-active"),
+        weight: label ? getComputedStyle(label).fontWeight : null
+      });
+    }
+    const drifts = {};
+    for (const [title, ws] of Object.entries(widths)) {
+      drifts[title] = +(Math.max(...ws) - Math.min(...ws)).toFixed(2);
+    }
+    done({ ok: true, drifts, activations });
+  });
+  const jitterOk = jitter.ok === true
+    && Object.values(jitter.drifts ?? {}).every((d) => d <= 0.6)
+    && (jitter.activations ?? []).length === 4
+    && jitter.activations.every((a) => a.active === true && a.weight === "400");
+  rows.push({
+    name: "the active tab does not reshape the strip (per-tab width drift <= 0.6px across all four activations, active label weight 400)",
+    status: jitterOk ? "pass" : "fail",
+    note: jitter.ok !== true
+      ? (jitter.why ?? JSON.stringify(jitter))
+      : `drift ${JSON.stringify(jitter.drifts)} (bug shape 2.4-4.3px), weights ${JSON.stringify((jitter.activations ?? []).map((a) => a.weight))}`,
+    ms: null
+  });
+
+  // Coarse portrait containment: on a real 390x844 touch viewport the
+  // portrait bottom-sheet rule must engage, and the sheet must stay inside the
+  // player box (the slot, 16:9 of the viewport width) - not merely inside the
+  // viewport. Before the box clamp the sheet grew to 384.8px inside a 219.4px
+  // slot. The computed max-height must be the engaged `min(...)` form (its
+  // 100% term is what resolves against the slot; asserting a px equality
+  // would be instrument-fragile - the panel rect reads 1-2px above the
+  // serialized value because the shadow tree is content-box), and containment
+  // is asserted against BOTH the slot and the hud layer.
+  session.registerFixture("/check/panel", RESPONSIVE_PAGE);
+  const cdp = (cmd, params) => session.raw.sendDevToolsCommand(cmd, params);
+  let coarse;
+  try {
+    await cdp("Emulation.setDeviceMetricsOverride", {
+      width: 390, height: 844, deviceScaleFactor: 1, mobile: true, screenWidth: 390, screenHeight: 844
+    });
+    await cdp("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await boot({ pagePath: "/check/panel", seed: {} });
+    await session.eval(function main() {
+      document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", bubbles: true }));
+    });
+    let opened = await session.waitFor("const s=document.querySelector('.pf-shell')?.shadowRoot; return !!s?.querySelector('.pf-panel.pf-open');", 4000).then(() => true, () => false);
+    if (!opened) {
+      await session.eval(function main() {
+        document.querySelector(".pf-shell")?.dispatchEvent(
+          new CustomEvent("pf:gesture-panel", { detail: { method: "keyboard" } }));
+      });
+      opened = await session.waitFor("const s=document.querySelector('.pf-shell')?.shadowRoot; return !!s?.querySelector('.pf-panel.pf-open');", 4000).then(() => true, () => false);
+    }
+    await sleep(420);
+    coarse = await session.eval(function main() {
+      const shadow = document.querySelector(".pf-shell")?.shadowRoot;
+      const panel = shadow?.querySelector(".pf-panel");
+      const slot = shadow?.querySelector(".pf-panel-slot");
+      const hud = shadow?.querySelector(".pf-hud-layer");
+      if (!panel || !slot || !hud) return { ok: false, why: "missing panel/slot/hud" };
+      const R = (el) => {
+        const b = el.getBoundingClientRect();
+        return { x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.width.toFixed(2), h: +b.height.toFixed(2), r: +b.right.toFixed(2), b: +b.bottom.toFixed(2) };
+      };
+      const outside = (a, b) => a.x < b.x - 1 || a.r > b.r + 1 || a.y < b.y - 1 || a.b > b.b + 1;
+      const pr = R(panel);
+      const sr = R(slot);
+      const hr = R(hud);
+      const maxHeight = getComputedStyle(panel).maxHeight;
+      return {
+        ok: true,
+        coarse: matchMedia("(pointer: coarse)").matches,
+        viewport: { w: innerWidth, h: innerHeight },
+        maxHeight,
+        panel: pr, slot: sr, hud: hr,
+        insideSlot: !outside(pr, sr),
+        insideHud: !outside(pr, hr),
+        insideViewport: !outside(pr, { x: 0, y: 0, r: innerWidth, b: innerHeight }),
+        scrollable: panel.scrollHeight > panel.clientHeight + 1
+      };
+    });
+    if (coarse.ok === true && !coarse.scrollable) {
+      // Content shorter than the box would be informational only; the sheet
+      // still scrolls here because the Subtitles section is taller than the
+      // clamped box. Keep the reading in the note either way.
+    }
+  } finally {
+    try { await cdp("Emulation.clearDeviceMetricsOverride", {}); } catch {}
+    try { await cdp("Emulation.setTouchEmulationEnabled", { enabled: false }); } catch {}
+  }
+  const coarseOk = coarse.ok === true
+    && coarse.coarse === true
+    && typeof coarse.maxHeight === "string"
+    && coarse.maxHeight.startsWith("min(")
+    && coarse.maxHeight.includes("100%")
+    && coarse.insideSlot === true
+    && coarse.insideHud === true
+    && coarse.insideViewport === true;
+  rows.push({
+    name: "coarse portrait 390x844: the bottom-sheet clamp engages (max-height min(...)) and the panel stays inside the player box and the hud",
+    status: coarseOk ? "pass" : "fail",
+    note: coarse.ok !== true
+      ? (coarse.why ?? JSON.stringify(coarse))
+      : `coarse=${coarse.coarse} maxHeight=${coarse.maxHeight} panel=${coarse.panel.h} slot=${coarse.slot.h} hud=${coarse.hud.h} inside slot/hud/viewport=${coarse.insideSlot}/${coarse.insideHud}/${coarse.insideViewport} scrollable=${coarse.scrollable}`,
     ms: null
   });
 

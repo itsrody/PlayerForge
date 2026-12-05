@@ -5667,3 +5667,59 @@ no in-realm native equivalent (the delegation probe already declined
 (re-entrancy) declines. The `catch {}` / `Date.now()` / Fan / Scope / egress /
 `RegExp.escape` census counts are unmoved (no src change). Battery receipt: one
 green full-battery run (291 rows, 0 skipped) on the unchanged tree.
+
+**The panel tab-stability + box-clamp batch (Dec 5 2026, user direction "use
+only Chromium 158 surfaces to improve the in-player panel"; src —
+`styles.css`, check — two `menus` rows; one adoption, three clamp sites).
+Measured on the gate's engine (Google Chrome 158.0.8127.108 / V8); probe
+artifacts under `check/.tmp/` (`panel-fix-probe.mjs` + `.json` variant pricing,
+`panel-fix-verify.mjs` + `.json` + `-shots/` cross-config proof,
+`panel-geom-probe.mjs` the content-box explainer, `panel-gate-probe{,2}.mjs`
+the mid-case CDP feasibility), uncommitted per sweep convention.**
+
+- **The tab jitter — adopted (one rule), the active cue is capsule + accent
+  only.** The active tab carried `font-weight: 600`; the tabs are
+  content-sized inside a `justify-content: space-evenly` flex row, so the
+  bold activation widened the active label, re-sized its tab, and
+  re-distributed every sibling — measured **2.4–4.3px per-tab width jitter**
+  across the four activations (desktop-1440 and phone-390; phone-320 read
+  2.6–3.7). Dropping the weight bump (the sliding capsule seat + the accent
+  color at weight 400 are the whole cue, and both are width-stable) measured
+  **Δ 0 across every labelled config**. Two alternatives priced and rejected:
+  a width-neutral `-webkit-text-stroke` twin measured 0 jitter but is
+  unnecessary once the weight is gone, and a width-locked grid is wrong on its
+  face — the 320px four-column grid gives 61.64px per track against the
+  Subtitles label's 67.72px, so the widest label would ellipsize.
+- **The box clamp — adopted (three sites), `100%` is the load-bearing term.**
+  The portrait coarse bottom-sheet (62vh arm), the landscape-coarse compact
+  sheet (70vh arm), and the compact portrait bottom-sheet tail (56vh arm) each
+  capped `max-height` from viewport units alone. But the panel slot is the
+  **player box** (an embedded SDK container is the media's aspect box, not the
+  viewport), so vh terms over-grow the sheet: a 390-wide phone read a 384.8px
+  sheet inside a **219.4px** slot, and a 320-wide phone a 384.8px sheet inside
+  **180px**. Each `max-height` gained the `calc(100% - 16px - safe-top -
+  safe-bottom)` min() term — `100%` resolves against the slot, so the sheet
+  can never grow past the box it lives, while the vh term keeps it from
+  covering the whole video and the vv term keeps it inside the
+  keyboard-shrunken visible area.
+- **Gate rows (two, `menus` case).** The strip row pins the fix: per-tab width
+  drift **≤ 0.6px** across all four activations (the measured bug was
+  2.4–4.3px) plus every active label's computed weight `400`; the settled
+  capsule transition (`translate`+`width` `transitionend`, 620ms cap) is the
+  measure point. The coarse-containment row flips CDP
+  `setDeviceMetricsOverride` 390×844 mobile + touch **mid-case** (no separate
+  ceremony; a real 390×844 layout needs the viewport meta the `RESPONSIVE_PAGE`
+  fixture carries, and the split-second flip survives `boot`'s window-rect
+  normalization), then asserts `(pointer: coarse)` true, computed `max-height`
+  serializing as `min(...)` containing `100%`, and the panel rect **inside the
+  slot, the hud, and the viewport** (±1px), restoring metrics/touch in
+  `finally`. Containment is asserted against the slot/hud rects, never
+  `max-height` equality — the shadow tree reads `content-box` and the panel
+  rect sits 1–2px above the serialized `max-height`.
+- **Battery.** 291 → **293 rows**; CSS fingerprint `f50de9a4…`. Receipt: three
+  consecutive all-green full-battery runs (293 rows, 0 skipped;
+  110.1/110.1/109.7s). Row readings: strip drift
+  `{"Color":0,"History":0,"Settings":0,"Subtitles":0}` weights all `400`;
+  coarse `maxHeight=min(523.28px, 100% - 16px, 828px)` panel 204.38 inside
+  slot/hud 219.38, scrollable. No counted census vocabulary moved (no
+  listener/observer/timer, no `Date.now()` read, no regex build site).

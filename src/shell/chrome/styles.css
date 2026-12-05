@@ -1324,11 +1324,18 @@
     /* Active tab state. Specificity (0,3,0) beats the nested base rule
        `.pf-panel-tabs .pf-panel-tab` (0,2,0), so the accent actually shows.
        The accent color sets currentColor, so both the label and the inline
-       icon (fill: currentColor) light up in accent. */
+       icon (fill: currentColor) light up in accent.
+       NO weight bump: the active tab once carried font-weight: 600, and a
+       bold activation reflowed the content-sized tabs under the strip's
+       space-evenly distribution - measured 2.4-4.3px of tab-width jitter on
+       Chromium 158 (desktop and phone widths; the width-locked grid and the
+       width-neutral stroke twin both measured 0, check/.tmp/
+       panel-fix-probe.json). The sliding capsule plus the accent color are
+       the whole active cue and both are width-stable, so the strip never
+       re-distributes on activation. */
     .pf-panel-tabs .pf-panel-tab.pf-panel-tab-active {
       background: transparent;
       color: var(--pf-fg);
-      font-weight: 600;
     }
 
     /* Disabled state derives from the actual :disabled controls - the JS class
@@ -1578,14 +1585,28 @@
        within thumb reach and never covers the whole video.
        --pf-vv-height/--pf-vv-inset-bottom (set on the host by shell.js from
        window.visualViewport) keep the sheet inside the on-screen keyboard's
-       shrunken viewport; both fall back to layout-viewport values. */
+       shrunken viewport; both fall back to layout-viewport values.
+       The 100% term is the BOX clamp and it is load-bearing: the slot is the
+       player box, and an embedded player's box is the media's aspect box, not
+       the viewport (the Plyr wrapper collapses to the video's intrinsic
+       aspect). 100% resolves against that slot, so the sheet can never grow
+       past the box it lives in - without it a 390-wide phone read a 384.8px
+       sheet inside a 219.4px box, and a 320-wide phone a 384.8px sheet inside
+       180px (check/.tmp/panel-fix-probe.json). 62vh keeps the sheet from
+       covering the whole video on a tall viewport and the vv term keeps it
+       inside the keyboard-shrunken visible area; the min() satisfies all
+       three. */
     @media (max-width: 520px) and (pointer: coarse) {
       .pf-panel {
         top: auto;
         bottom: calc(var(--pf-space-md) + var(--pf-vv-inset-bottom, 0px) + var(--pf-safe-bottom));
         left: calc(var(--pf-space-md) + var(--pf-safe-left));
         right: calc(var(--pf-space-md) + var(--pf-safe-right));
-        max-height: min(62vh, calc(var(--pf-vv-height, 100vh) - 2 * var(--pf-space-md) - var(--pf-safe-top) - var(--pf-safe-bottom)));
+        max-height: min(
+          62vh,
+          calc(100% - 16px - var(--pf-safe-top) - var(--pf-safe-bottom)),
+          calc(var(--pf-vv-height, 100vh) - 2 * var(--pf-space-md) - var(--pf-safe-top) - var(--pf-safe-bottom))
+        );
         margin: 0;
         /* Derived radius (R6): the sheet keeps its token as the largest HUD
            radius in the bottom-sheet variant too - the hardcoded literal
@@ -1602,13 +1623,18 @@
        centered dialog would swallow the height. Compact right-edge sheet
        instead - anchored to the top, capped at 70vh so it never fills the
        short viewport, narrow enough to leave the video's center clear, with
-       icon-only tabs. */
+       icon-only tabs. The 100% term is the same box clamp as the portrait
+       sheet - on a short embedded box the dialog must stay inside the slot,
+       not merely inside the short viewport (check/.tmp/panel-fix-probe.json). */
     @media (orientation: landscape) and (pointer: coarse) and (max-height: 480px) {
       .pf-panel {
         inset: var(--pf-safe-top) var(--pf-safe-right) var(--pf-safe-bottom) var(--pf-safe-left);
         margin: auto;
         width: min(340px, calc(45vw - var(--pf-safe-left) - var(--pf-safe-right)));
-        max-height: calc(70vh - var(--pf-safe-top) - var(--pf-safe-bottom));
+        max-height: min(
+          calc(70vh - var(--pf-safe-top) - var(--pf-safe-bottom)),
+          calc(100% - 16px - var(--pf-safe-top) - var(--pf-safe-bottom))
+        );
         border-radius: var(--pf-radius-lg);
       }
       .pf-tab-label { display: none; }
@@ -1743,14 +1769,21 @@
           .pf-stepper { height: 30px; }
         }
 
-        /* Compact mode bottom-sheet on portrait touch phones. */
+        /* Compact mode bottom-sheet on portrait touch phones. Same box clamp
+           as the portrait sheet above: 100% resolves against the slot, so the
+           compact sheet stays inside the player box instead of growing to
+           56vh of the viewport (a 390-wide phone measured 473.6px inside a
+           219.4px box before the clamp, check/.tmp/panel-fix-probe.json). */
         @media (max-width: 520px) and (pointer: coarse) {
           width: auto;
           top: auto;
           bottom: calc(var(--pf-space-sm) + var(--pf-safe-bottom));
           left: calc(var(--pf-space-sm) + var(--pf-safe-left));
           right: calc(var(--pf-space-sm) + var(--pf-safe-right));
-          max-height: calc(56vh - var(--pf-safe-top) - var(--pf-safe-bottom));
+          max-height: min(
+            calc(56vh - var(--pf-safe-top) - var(--pf-safe-bottom)),
+            calc(100% - 16px - var(--pf-safe-top) - var(--pf-safe-bottom))
+          );
           border-radius: 14px 14px 0 0;
           border-left: none;
           border-right: none;
