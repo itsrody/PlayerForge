@@ -56,11 +56,15 @@ export async function run({ session, boot }) {
   });
 
   // R4 scroll-edge law, measured on computed styles rather than screenshotted:
-  // at the top of the scroll the pinned header must be fully transparent (the
-  // sheet's own ink is the resting surface - a second painted layer would
-  // stack over it and read as a darker band), and once content actually
-  // scrolls beneath the bar the scroll-driven ramp must have engaged
-  // (--pf-scroll-edge off zero, header background no longer transparent).
+  // at the top of the scroll the edge BAND paints nothing (its `::before`
+  // opacity is 0 - the band is the only edge treatment and it costs no pixel
+  // at rest), while the header's own backing is the sheet ink unconditionally
+  // - that backing is the same value the sheet paints, so rest is byte-
+  // identical and the bar stays opaque the instant content passes under it.
+  // Once content actually scrolls beneath the bar the scroll-driven ramp must
+  // have engaged (--pf-scroll-edge off zero, band alpha above zero). The panel
+  // also hides its scrollbar (the band is its whole scroll affordance), and
+  // the JS-seated tab capsule must hold its seat across the scroll.
   const edge = await session.eval(function main() {
     const host = document.querySelector(".pf-shell");
     const panel = host?.shadowRoot?.querySelector(".pf-panel");
@@ -87,11 +91,40 @@ export async function run({ session, boot }) {
       const n = Number.parseFloat(raw);
       return Number.isFinite(n) ? n : 0;
     };
+    const headerBg = (element) => getComputedStyle(element).backgroundColor;
+    const capsuleSnap = () => {
+      const capsule = panel.querySelector(".pf-tab-capsule");
+      if (!capsule) return null;
+      const cs = getComputedStyle(capsule);
+      const cr = capsule.getBoundingClientRect();
+      const hr = header.getBoundingClientRect();
+      return {
+        translate: String(cs.translate),
+        width: String(cs.width),
+        // Relative to the sticky header, not the viewport: the harness forces
+        // the panel's height (which re-centers the margin:auto box), so an
+        // absolute rect would move with the harness, not the scroll.
+        rect: {
+          x: Number((cr.x - hr.x).toFixed(2)),
+          y: Number((cr.y - hr.y).toFixed(2)),
+          w: Number(cr.width.toFixed(2)),
+          h: Number(cr.height.toFixed(2))
+        }
+      };
+    };
     const frames = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
     let band = null;
     return new Promise((resolve) => {
       frames(() => {
-        const atRest = { edge: readEdge(header), grad: gradientOf(header), alpha: opacityOf(header), top: panel.scrollTop };
+        const atRest = {
+          edge: readEdge(header),
+          grad: gradientOf(header),
+          alpha: opacityOf(header),
+          top: panel.scrollTop,
+          headerBg: headerBg(header),
+          scrollbarWidth: getComputedStyle(panel).scrollbarWidth,
+          capsule: capsuleSnap()
+        };
         // The sheet sizes to its content and the fixture panel fits the
         // viewport (measured: its content tops out well under 300px), so it
         // would never overflow on its own - a 140px window guarantees the
@@ -102,7 +135,13 @@ export async function run({ session, boot }) {
         frames(() => {
           panel.scrollTop = 120;
           frames(() => {
-            const scrolled = { edge: readEdge(header), alpha: opacityOf(header), top: panel.scrollTop };
+            const scrolled = {
+              edge: readEdge(header),
+              alpha: opacityOf(header),
+              top: panel.scrollTop,
+              headerBg: headerBg(header),
+              capsule: capsuleSnap()
+            };
             band = gradientOf(header);
             panel.scrollTop = 0;
             panel.style.height = priorHeight;
@@ -127,6 +166,37 @@ export async function run({ session, boot }) {
       && edge.band.grad && !edge.band.blur && !edge.band.mask
       && edge.band.raw.includes("rgb(14, 14, 16)") ? "pass" : "fail",
     note: !edge ? "panel/header missing" : JSON.stringify({ atRest: edge.atRest, scrolled: edge.scrolled, band: edge.band }),
+    ms: null
+  });
+  // The panel hides its scrollbar (the R4 band is the affordance) and backs
+  // the pinned bar with the sheet's own ink unconditionally, so body content
+  // dissolves under opaque chrome instead of reading through the tab labels
+  // during the band's 0-24px ramp (the measured defect: band alpha 0.25 at
+  // 6px, 0.51 at 12px). The backing IS the sheet value, so rest is unchanged.
+  rows.push({
+    name: "panel hides its scrollbar and backs the pinned bar with sheet ink",
+    status: !!edge
+      && edge.atRest.scrollbarWidth === "none"
+      && edge.atRest.headerBg === "rgb(14, 14, 16)"
+      && edge.scrolled.headerBg === "rgb(14, 14, 16)" ? "pass" : "fail",
+    note: !edge ? "panel/header missing" : JSON.stringify({
+      scrollbarWidth: edge.atRest.scrollbarWidth,
+      restBg: edge.atRest.headerBg,
+      scrolledBg: edge.scrolled.headerBg
+    }),
+    ms: null
+  });
+  // The JS-seated capsule sits inside the sticky header, so it is stable by
+  // construction across the body's scroll - any drift is the regression.
+  const capsuleStable = !!edge?.atRest?.capsule && !!edge?.scrolled?.capsule
+    && JSON.stringify(edge.atRest.capsule) === JSON.stringify(edge.scrolled.capsule);
+  rows.push({
+    name: "tab capsule holds its seat while body content scrolls",
+    status: capsuleStable ? "pass" : "fail",
+    note: !edge ? "panel/header missing" : JSON.stringify({
+      rest: edge.atRest?.capsule,
+      scrolled: edge.scrolled?.capsule
+    }),
     ms: null
   });
 

@@ -3817,7 +3817,15 @@ Still in force from the design process — rewritten ink-style by user direction
   content actually passes under it (0% at rest — the band paints nothing).
   No blur, no mask: with the sheet opaque the gradient alone carries the fade,
   and the weaker-era "one notch darker" derivation died with the transparency
-  it arbitrated.
+  it arbitrated. The header box itself carries the sheet ink as an
+  unconditional backing — the same value the sheet paints, so it is not a
+  second surface and rest is byte-identical, while the band's visible work is
+  the TAIL that dissolves content under the bar (the ramp alone left the bar
+  transparent through the first 24px, so body text read through the tab
+  labels). The panel hides its own scrollbar (`scrollbar-width: none`), which
+  makes the band the panel's whole scroll affordance; the bounded
+  `.pf-history-list` nested scroller keeps its visible `thin` bar on purpose —
+  it has no band, so the bar is its only affordance.
 - **R5 Nested radii are concentric and derived:** container radius R with
   inset padding P → inset elements use R − P (panel 16 → strip/close 8 →
   tab 5). Derived, not chosen, so container changes stay correct.
@@ -4122,7 +4130,12 @@ stop at the first failure:
   keydown — `pf-open` is gone when the dispatch returns, no UA-scheduled
   callback — and a shell destroy immediately after leaves the old host
   disconnected while the video re-adopts at the new home through the
-  re-parent seam), the one-main
+  re-parent seam), the R4 rows (rest unmarked with the header already
+  backing itself in sheet ink, then the band engaging over real passing
+  content with no blur/mask), the occlusion row (computed
+  `scrollbar-width: none` on the panel with the header's ink identical at
+  rest and mid-ramp), the capsule-seat row (the JS-seated tab capsule's
+  header-relative rect identical across the scroll), the one-main
   refusal row (a second Plyr wrapper with a second video appended while the
   main is live → still exactly one shell, the second video unstamped — a
   refusal is an absence, so the row samples to a stable no-adoption), the
@@ -5929,3 +5942,72 @@ vocabulary moved (no listener/observer/timer, no `Date.now()` read, no regex
 build site; Fan/Scope/`catch {}` counts unchanged). Battery receipt: three
 consecutive all-green full-battery runs (0 skipped;
 111.4/111.3/111.3s).
+
+**The panel scrollbar + pinned-bar occlusion batch (Dec 5 2026, user
+direction "hide the panel scrollbar and make the pinned tab bar occlude
+scrolling content smoothly"; src — `styles.css`, check — `media` case; two
+coupled surfaces, one adoption each).** The panel carried a UA scrollbar
+(`scrollbar-width: thin` + `scrollbar-color`) over its one opaque ink, and
+its sticky header was *transparent* between the top of the scroll and the R4
+ramp's arrival, so body text read straight through the tab labels and the
+close button. The two halves are one surface story: once the bar is hidden
+the R4 band is the panel's only scroll affordance, so the bar must be opaque
+at the instant content passes under it.
+
+- **Probe first, shipped-vs-candidate in one boot**
+  (`check/.tmp/tabbar-scroll-probe.mjs` + `tabbar-scroll-report.json` +
+  `tabbar-shots/`, uncommitted per sweep convention; real Chromium 158
+  through the shipped bundle, the candidate injected as an extra adopted
+  sheet so both configurations sample the same shell). Shipped: header
+  `rgba(0, 0, 0, 0)` at every sample, band alpha 0.2537 at 6px and 0.5074 at
+  12px of the 24px range — a quarter to a half of the ink over the bar's own
+  box — with body text visible through the tabs until 24px. Candidate:
+  header `rgb(14, 14, 16)` at every scroll position, band ramp byte-identical
+  (same alphas), capsule translate/width identical across samples,
+  `pinnedDelta` 1 throughout (the header was already correctly pinned — the
+  defect was occlusion, not stickiness).
+- **Gutter probe** (`check/.tmp/gutter-probe.mjs` +
+  `gutter-report.json`): with the bar hidden, `scrollbar-width: none` +
+  `scrollbar-gutter: stable` reserves no extra layout width on this floor
+  (`offsetWidth - clientWidth` = 2px hairline at every variant), so dropping
+  the gutter is pure cleanup of a story that no longer has a bar to reserve
+  for. The retired comment's classic-platform rationale is recorded in the
+  new one: the reservation existed only so a classic `thin` bar materializing
+  on a Settings → History flip could not shift every row by one gutter, and
+  that shift cannot happen when no bar ever lays out.
+- **Adopted — `scrollbar-width: none`** on `.pf-panel` (retiring
+  `scrollbar-color` and `scrollbar-gutter: stable`): one native property
+  covers classic and overlay bars, and on overlay platforms it also removes
+  the bar's fade in/out as a moving artefact over the ink.
+- **Adopted — the header's unconditional sheet backing**
+  (`background-color: var(--pf-sheet)` on `.pf-panel-header`). The backing is
+  the SAME value the sheet paints, so it is not a second painted surface and
+  rest is byte-identical — R1's zero `backdrop-filter`, R6/R5 geometry and
+  R9's ink pin are untouched. The `::before` band keeps `z-index: -1` inside
+  the header's stacking context, so it composes over the backing and below
+  the header's text without darkening (same ink), and its visible work is now
+  the 24px TAIL: the gradient dissolves content under the bar instead of
+  slicing it at a hard edge.
+- **Kept deliberately — the `.pf-history-list` nested scroller's visible
+  `thin` bar.** It is a bounded region with no R4 band, so its bar is its
+  only "more rows exist" affordance; hiding it would leave a scroller with no
+  visible hint. The sheet comment records the split.
+- **Check rows (`media` case).** The two R4 pins survive with their meaning
+  sharpened (rest: band `--pf-scroll-edge` 0 / alpha 0; scrolled: edge > 0 /
+  alpha > 0 with the gradient present and blur/mask absent), plus two new
+  rows: the occlusion row (computed `scrollbar-width: none`, header ink
+  `rgb(14, 14, 16)` at rest AND mid-ramp) and the capsule-seat row (the
+  JS-seated capsule's rect identical across the scroll).
+- **Instrument finding worth holding.** The capsule row's first run failed
+  with an absolute-rect delta of 66px while `translate`/`width` were
+  identical — the harness forces the panel's height (`140px`) to create a
+  scroll range, and the panel is centered with `margin: auto`, so the forced
+  height re-centered the whole box between samples. The rect must be read
+  relative to the sticky header (rest and scrolled both `x 23 / y 8`), never
+  the viewport; a viewport read measures the harness, not the scroll.
+
+Battery receipt: three consecutive all-green full-battery runs (295 rows,
+0 skipped; 111.4/110.9/110.7s); CSS fingerprint
+`1e512748d736229e…`; bundle 157.0 KB (160,773 bytes). No counted census
+vocabulary moved (no listener/observer/timer, no `Date.now()` read, no regex
+build site; Fan/Scope/`catch {}` counts unchanged).

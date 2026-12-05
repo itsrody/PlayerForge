@@ -694,17 +694,19 @@
       max-height: calc(100% - 24px - var(--pf-safe-top) - var(--pf-safe-bottom));
       overflow-y: auto;
       overscroll-behavior: contain;
-      scrollbar-width: thin;
-      scrollbar-color: var(--pf-text-mid) transparent;
-      /* Classic-scrollbar platforms lay `thin` scrollbars out as real space,
-         so a Settings -> History flip can cross the max-height threshold and
-         shift every row by one gutter the instant the scrollbar materializes.
-         Reserve it always. Not `both-edges`: the content is left-aligned and
-         `margin: auto` centers the box, so a symmetric gutter would move every
-         left edge, while a single gutter only reads as right padding. The
-         macOS harness cannot witness this - overlay scrollbars make the gutter
-         zero by spec - so the claim rests on the platform split, not a row. */
-      scrollbar-gutter: stable;
+      /* The sheet paints one ink; a UA scrollbar is a second, brighter widget
+         laid over that ink right against the border, and on overlay platforms
+         it fades in and out over the sheet as a moving artefact. Hidden by
+         direction, with the R4 header band as the whole scroll affordance (it
+         engages on real scroll, so the surface still answers). `none` covers
+         classic AND overlay scrollbars in one native property, which retires
+         the gutter story with it: the old `scrollbar-gutter: stable`
+         reservation existed only so a classic `thin` bar materializing on a
+         Settings -> History flip could not shift every row by one gutter -
+         a shift that cannot happen when no bar ever lays out (probed on the
+         gate engine: the overlay bar occupies 0 layout width, and `none`
+         leaves offsetWidth - clientWidth at the hairline borders alone). */
+      scrollbar-width: none;
 
       /* Ink sheet: opaque charcoal + hairline edge, nothing else - the
          same material as the toast, straight off --pf-sheet (the glass
@@ -748,15 +750,21 @@
       /* Single header row: [segmented tabs] [close]. It is the panel's control
          layer (principle 5), so it is pinned: body content scrolls beneath it
          rather than carrying the tabs and close button away.
-         R4 scroll edge, solid-to-faded edition (user direction): at rest not
-         a pixel of edge treatment is painted - the sheet's own ink is the
-         one resting surface. While content actually scrolls underneath, a
-         scroll-driven timeline (the panel is the nearest scroll container)
-         ramps --pf-scroll-edge from 0 to 100% over the first 24px of scroll,
-         and the edge band fades IN as one unit: solid ink at the top that
-         washes out to transparent over the band's tail - legibility when it
-         is needed, invisibility when it is not. The hairline rides the band,
-         so rest is fully unmarked. */
+         The header's own backing is the sheet ink, unconditionally: the band's
+         scroll-driven ramp alone leaves the header box transparent until the
+         ramp arrives, so body text read straight through the tab labels and
+         the close button while it scrolled under them (probed on the gate
+         engine: band alpha 0.25 at 6px and 0.51 at 12px of the 24px range -
+         only a quarter to a half of the ink covered the bar's own box). The
+         backing is the SAME value the sheet paints, so it is not a second
+         surface: rest is byte-identical, R1's zero backdrop-filter and R9's
+         ink pin untouched. R4's scroll edge is still the band below - at rest
+         not a pixel of edge treatment is painted; while content actually
+         scrolls underneath, a scroll-driven timeline (the panel is the nearest
+         scroll container) ramps --pf-scroll-edge from 0 to 100% over the first
+         24px of scroll, fading in the solid-to-transparent tail that covers
+         the content passing under the bar. The hairline rides the band, so
+         rest is fully unmarked. */
       .pf-panel-header {
         position: sticky;
         top: 0;
@@ -765,6 +773,7 @@
         align-items: center;
         gap: var(--pf-space-md);
         padding: var(--pf-space-md);
+        background-color: var(--pf-sheet);
       }
 
       .pf-panel-header::before {
@@ -775,12 +784,15 @@
         inset: 0 0 -24px 0;
         z-index: -1;
         pointer-events: none;
-        /* R4 scroll edge, ink edition: the band paints the sheet's own ink
-           solid at the top, fading down the band's tail. Content passing
-           under the pinned bar is covered by real ink while it is actually
-           beneath the header, and the band costs nothing while resting -
-           opacity is pinned at 0% there. With the sheet opaque there is no
-           longer a blurred underlay to fade through, so the gradient alone
+        /* R4 scroll edge, ink edition: the band is the header box plus a 24px
+           tail, painted on the header's own layer. The header box is already
+           solid sheet ink (its unconditional backing above), so the band's
+           visible work is the TAIL below it - the gradient fades the same ink
+           to transparent over the first 24px of passing content, so content
+           dissolves under the bar instead of being sliced at a hard edge. The
+           band costs nothing while resting: opacity is pinned at 0% there, and
+           the header backing alone carries rest. With the sheet opaque there
+           is no blurred underlay to fade through, so the gradient alone
            carries the fade (the glass era's mask image bounded that now-gone
            backdrop-filter). */
         background: linear-gradient(to bottom, var(--pf-sheet), transparent);
@@ -1469,7 +1481,13 @@
        style/layout/paint for every row outside the list's 168px viewport
        instead of only when the list scroller itself is irrelevant.
        contain-intrinsic-size's `auto` keyword remembers the real rendered
-       size after first paint, so the seed estimate only matters once. */
+       size after first paint, so the seed estimate only matters once.
+       The list KEEPS a visible thin bar, deliberately, where the panel hides
+       its own: this is a bounded nested region with no scroll-edge band (R4's
+       band belongs to the panel's header), so the bar is the list's only
+       scroll affordance - hiding it would leave a scroller with no visible
+       hint that more rows exist, the opposite of the panel's case where the
+       band answers that question. */
     .pf-history-list {
       display: flex;
       flex-direction: column;
