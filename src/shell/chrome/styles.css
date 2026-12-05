@@ -527,6 +527,13 @@
       font-size: var(--pf-font-lg);
       font-weight: 500;
       line-height: 1;
+      /* Border-box cap: the shipped content-box pill rendered "92% + 34px"
+         (padding + border on both sides), so on a small stage it overflowed
+         the player region - a 402px pill at a 400px stage and 328.4px at 320
+         (probed on Chromium 158). With border-box the 92% safe cap applies to
+         the rendered box, so the cap actually holds and the text ellipsis, not
+         the stage, absorbs the overflow. */
+      box-sizing: border-box;
       max-width: min(calc(92% - var(--pf-safe-left) - var(--pf-safe-right)), 440px);
       white-space: nowrap;
       overflow: hidden;
@@ -1665,7 +1672,16 @@
        sheet, so it composes with every tier instead of competing for their
        declarations, and the panel's own container query keeps reading the
        UNZOOMED layout box (probed: the density trigger held at zoom 0.5),
-       so density never re-flips because the sheet scaled. The Firefox floor
+       so density never re-flips because the sheet scaled. The toast pill
+       mirrors the two scale steps (it is a direct child of the same stage
+       container, so the same @container band rules it from the adopted
+       sheet), which also scales its `top` and the safe-area tokens it mixes
+       - the safe direction, more inset, not less. One known drift rides the
+       zoom: with asymmetric safe-area insets the calc centering lands up to
+       ~9.6px off the safe midpoint at 1.3x, and that is zoom-inherent - the
+       shipped calc and an `inset-inline` + auto-margin + fit-content twin both
+       drift identically (probed), so it is imperceptible at the large stages
+       the ladder only turns on. The Firefox floor
        could not evaluate @container size rules from an adoptedStyleSheets
        sheet (gate-probed on both engines then), which is why this tail once
        rode a separate <style>; the Chromium floor evaluates size AND style()
@@ -1675,11 +1691,19 @@
       .pf-panel {
         zoom: 1.15;
       }
+
+      pf-toast {
+        zoom: 1.15;
+      }
     }
     /* Later rule wins at the wider stage; same specificity, source order is
        the whole ladder. */
     @container pf-stage (min-width: 2400px) {
       .pf-panel {
+        zoom: 1.3;
+      }
+
+      pf-toast {
         zoom: 1.3;
       }
     }
@@ -1688,6 +1712,15 @@
          which the slot's bus merge multiplies by the device pointer form. */
       .pf-panel-slot {
         --pf-compact-auto: 1;
+      }
+
+      /* Toast density (not the panel's compact reader): a small stage shrinks
+         the pill's font and padding so a long message keeps more of itself
+         before the ellipsis. This is a pure density step - the pill is never a
+         touch target, so unlike the panel it shrinks rather than enlarges. */
+      pf-toast {
+        padding: var(--pf-space-xs) 12px;
+        font-size: var(--pf-font-md);
       }
     }
 

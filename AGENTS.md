@@ -3835,7 +3835,14 @@ Still in force from the design process — rewritten ink-style by user direction
   holds under it (visual radius / visual box = authored radius / layout box)
   and R9 ink is unchanged across the ladder; the panel's own density query
   keeps reading the unzoomed layout box, so density never re-flips because the
-  sheet scaled (see §4's automatic panel layout batch).
+  sheet scaled (see §4's automatic panel layout batch). The toast pill, the
+  other floating surface, rides the same stage ladder with a `pf-toast { zoom }`
+  twin, so both keep their authored proportions together; on small stages the
+  pill's containment is a base `box-sizing: border-box` (the 92% safe cap must
+  hold on the rendered box, not content + padding) and the ≤480px band adds a
+  *density* tier (13px / `4px 12px`) — the opposite semantic to the panel's
+  compact reader, because the pill is never a touch target (see §4's automatic
+  toast layout batch).
 - The current set is **opaque ink + hairline border, nothing else**
   (separation from video is the `--pf-sheet-border` hairline alone — the rim
   era and the soft drop shadow died by direction, the shadow's glass-era
@@ -4148,7 +4155,12 @@ stop at the first failure:
   ladder — computed `zoom` steps 1.15 at 1500px and 1.3 at 2500px, the box
   grows, computed radii/font-size stay unzoomed authored px (the R5
   identity), resting ink unchanged, and the widen restores in the same task
-  before the typed row keeps later rows undisturbed),
+  before the typed row keeps later rows undisturbed); the toast rows: the pill
+  driven by a real `pf:gesture-skip` command event reads computed `zoom` 1 at
+  the fixture stage then 1.15/1.3 through the widened ladder with the box
+  growing and no inline write, and a 320px stage with a filename-length message
+  proves border-box containment inside 92%, the 13px/`4px 12px` density tier,
+  and engaged ellipsis (a 700px stage replays the authored 14px/`6px 16px`),
   `persist` (storage seeding, resume restore across reboot, the sync-grain
   row: one nudge gesture lands `subOffset` in the tracker's entry, the
   Start-over row proving the explicit boundary writes past the drift
@@ -5850,3 +5862,70 @@ fingerprint `2a1f55b6451d1110…`; bundle 156.9 KB. No counted census vocabulary
 moved (no listener/observer/timer, no `Date.now()` read, no regex build site;
 Fan/Scope/`catch {}` counts unchanged). Battery receipt: three consecutive
 all-green full-battery runs (291 rows, 0 skipped; 111.3/111.0/~111s).
+
+**The automatic toast layout batch (Dec 5 2026, user direction "apply the
+same automatic responsive layout to the toast"; src — `styles.css`, check —
+`menus` case; one surface, three rules).** The panel's automatic layout
+(`34a0b33`) moved to the toast pill, the HUD's other floating surface, so both
+keep their authored proportions in every player shape. The pill is a direct
+child of the hud layer's `pf-stage` container, so the same two
+`@container pf-stage` ladder rules now carry a `pf-toast { zoom }` twin —
+1.15 at ≥1400px, 1.3 at ≥2400px, authored 1x below — one rule pair, source
+order the only tie-break. The 1280px fixture stage stays at 1x, so every
+existing toast geometry row reads its stable form, and `zoom` is again the
+uniform geometry lane: the rendered box grows (probe, long message
+349.20 → 401.27 → 453.16px; the actions row 435.23 → 500.14 → 564.97px) while
+R9 ink stays `rgb(14,14,16)` and nothing writes `style.zoom` from JS.
+
+**Small-stage containment: `box-sizing: border-box` is the base fix.** The
+shipped pill was content-box, so its "92% safe cap" computed on the content
+box and the rendered box was `92% + 34px` (16px padding + 1px border per
+side) — a 402px pill on a 400px stage and a 328.4px pill on a 320px stage,
+i.e. the cap did not hold on the shapes it exists for. With border-box the
+cap applies to the rendered box: the probe reads 321.92px at a 400px stage
+(under the 368px cap, its own text still fitting) and 294.39px at 320
+(exactly 92%), with the pill's existing `white-space: nowrap` + `overflow:
+hidden` + `text-overflow: ellipsis` absorbing the overflow the box no longer
+has (both edges inside the stage, probed). **The ≤480px band adds a density
+tier, not the panel's compact reader:** `font-size: var(--pf-font-md)`
+(13px) and `padding: var(--pf-space-xs) 12px` (`4px 12px`) let a long
+message keep more of itself before the ellipsis; the pill is never a touch
+target, so it shrinks where the panel's compact reader enlarges thumb
+targets — the opposite semantic, deliberately named density. It is a band,
+not a state: the probe's 700px leg replays the authored `14px` /
+`6px 16px` un-clipped.
+
+**One accepted drift, recorded as zoom-inherent.** With asymmetric safe-area
+insets (L 88 / R 24) at 1.3x the pill's center reads 9.59px off the safe
+midpoint (`centerErrX` 41.59 against the 32px the safe-box math asks for);
+the probe's zoom-safe twin — `inset-inline: L R`, `margin-inline: auto`,
+`width: fit-content` — drifts identically (9.59 at 1.3x, −0.01 at 1x), so the
+drift is the zoom lane itself, not the shipped calc form, and switching forms
+buys nothing. The ladder only turns on at ≥1400px stages, where a sub-10px
+offset on a 453px pill is imperceptible; the safe direction (more inset,
+never less) holds because zoom scales the `top` offset and the tokens it
+mixes. The base `pf-toast` rule's comment carries the border-box story and
+the ladder comment carries the drift.
+
+**Check rows (two, `menus` case).** The automatic-scale row drives the real
+command plane — a synchronous `pf:gesture-skip` CustomEvent on the shell host
+(`#skip` → `shell.toastFlash(..., "skip")`; `show()` flips `.pf-visible`
+before returning) — then reads computed `zoom` at the 1280px fixture stage
+(1), widens the SDK box to 1500px (1.15) and 2500px (1.3) in the same task,
+asserts the rendered box grows at each step, `toast.style.zoom === ""`
+throughout, ink unchanged, and restores the stage width before the next row.
+The containment row drives a 320px stage with a real filename-length message
+(the pill's longest real producer class: a subtitle filename from an
+arbitrary URL or file has no length bound), asserting border-box, box ≤ 92%
+of 320 with both edges inside the stage, `13px` / `4px 12px`, `nowrap` +
+`overflow: hidden` + `text-overflow: ellipsis`, and the ellipsis actually
+engaged (`scrollWidth > clientWidth`), then a 700px stage + a fresh short
+toast proving the density tier is a band (`14px` / `6px 16px`, not
+ellipsized), stage width restored in-task.
+
+Battery: 291 → **293 rows** (two added); CSS fingerprint
+`7390988068c171dd…`; bundle 157.0 KB (160,811 bytes). No counted census
+vocabulary moved (no listener/observer/timer, no `Date.now()` read, no regex
+build site; Fan/Scope/`catch {}` counts unchanged). Battery receipt: three
+consecutive all-green full-battery runs (0 skipped;
+111.4/111.3/111.3s).

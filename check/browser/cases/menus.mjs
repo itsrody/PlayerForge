@@ -218,6 +218,166 @@ export async function run({ session, boot }) {
     ms: null
   });
 
+  // Automatic toast scale: the pill mirrors the panel's ladder inside the same
+  // two stage bands (1x under 1400px, 1.15x at 1400, 1.3x at 2400 - one rule
+  // pair, source order the only tie-break), so its type and padding keep the
+  // authored proportions on a big player instead of reading like a stamp on a
+  // 2400px stage. The pill is a singleton product surface, so the row drives
+  // it through the real command plane: a synchronous `pf:gesture-skip`
+  // CustomEvent on the shell host is exactly the event the engine's own
+  // dispatch produces, show() flips `.pf-visible` before returning, and the
+  // widened SDK box steps the ladder before the restore in the same task.
+  // There is no setting and no JS write in this path, so `toast.style.zoom`
+  // stays empty while the computed factor steps; the geometry lane grows the
+  // rendered box (getBoundingClientRect carries the zoom), and R9 ink is
+  // pinned identical across the ladder.
+  const toastScale = await session.eval(function main() {
+    const host = document.querySelector(".pf-shell");
+    const stage = host?.parentElement;
+    const toast = host?.shadowRoot?.querySelector("pf-toast");
+    if (!toast || !stage) {
+      return { ok: false, why: "no toast or stage" };
+    }
+    host.dispatchEvent(new CustomEvent("pf:gesture-skip", { detail: { direction: "right" } }));
+    if (!toast.classList.contains("pf-visible")) {
+      return { ok: false, why: "toast not visible (skip refused before media ready)" };
+    }
+    const read = () => getComputedStyle(toast).zoom;
+    const box = () => toast.getBoundingClientRect().width;
+    const ink = getComputedStyle(toast).backgroundColor;
+    const base = read();
+    const baseBox = box();
+    const held = stage.style.getPropertyValue("width");
+    stage.style.setProperty("width", "1500px");
+    const wide = read();
+    const wideBox = box();
+    stage.style.setProperty("width", "2500px");
+    const wider = read();
+    const widerBox = box();
+    if (held === "") {
+      stage.style.removeProperty("width");
+    } else {
+      stage.style.setProperty("width", held);
+    }
+    const restored = read();
+    return {
+      ok: base === "1"
+        && wide === "1.15"
+        && wider === "1.3"
+        && restored === "1"
+        && toast.style.zoom === ""
+        && wideBox > baseBox
+        && widerBox > wideBox
+        && ink === "rgb(14, 14, 16)",
+      why: null, base, wide, wider, restored, inline: toast.style.zoom,
+      baseBox, wideBox, widerBox, ink,
+      text: toast.querySelector(".pf-toast-text")?.textContent ?? null
+    };
+  });
+  rows.push({
+    name: "toast scale is stage-automatic (zoom 1 / 1.15 / 1.3 by stage width, no JS write, ink unchanged)",
+    status: toastScale.ok === true ? "pass" : "fail",
+    note: JSON.stringify(toastScale) + " (expected zoom 1 at the 1280px stage, 1.15 at 1500px, 1.3 at 2500px, inline write empty, ink rgb(14,14,16))",
+    ms: null
+  });
+
+  // Small-stage containment: the pill's cap is a border-box 92% of the SAFE
+  // box, so on a narrow player the rendered box - not just its content - fits
+  // the stage and the ellipsis absorbs the overflow. The shipped content-box
+  // pill rendered "92% + 34px" (padding plus border on both sides) and
+  // overflowed a 320px stage by 8px; the tight leg pins the border-box cap,
+  // both pill edges inside the stage, the pill's own ellipsis state, and the
+  // 480px density band (13px / 4px 12px - a pure density step: the pill is
+  // never a touch target, so unlike the panel's compact reader it shrinks).
+  // The long message is the pill's real longest producer class - a subtitle
+  // filename arrives from an arbitrary URL or file name and carries no length
+  // bound - so the text node is written directly at a filename's width; the
+  // roomy leg at 700px (above the density band, below the 1400px ladder)
+  // replays a real short skip toast and proves the density tier is a band, not
+  // a permanent state: the authored 14px / 6px 16px come back and the pill
+  // stops clipping.
+  const toastSmall = await session.eval(function main() {
+    const host = document.querySelector(".pf-shell");
+    const stage = host?.parentElement;
+    const toast = host?.shadowRoot?.querySelector("pf-toast");
+    const text = toast?.querySelector(".pf-toast-text");
+    if (!toast || !stage || !text) {
+      return { ok: false, why: "no toast or stage" };
+    }
+    host.dispatchEvent(new CustomEvent("pf:gesture-skip", { detail: { direction: "right" } }));
+    if (!toast.classList.contains("pf-visible")) {
+      return { ok: false, why: "toast not visible" };
+    }
+    const held = stage.style.getPropertyValue("width");
+    const long = "Interstellar.2014.2160p.UHD.BluRay.x265-TERMiNAL.en.srt";
+    const read = () => {
+      const cs = getComputedStyle(toast);
+      const tcs = getComputedStyle(text);
+      const rect = toast.getBoundingClientRect();
+      const srect = stage.getBoundingClientRect();
+      return {
+        stageW: srect.width,
+        boxW: rect.width,
+        left: rect.left,
+        right: rect.right,
+        stageLeft: srect.left,
+        stageRight: srect.right,
+        zoom: cs.zoom,
+        boxSizing: cs.boxSizing,
+        fontSize: cs.fontSize,
+        padding: cs.padding,
+        maxWidth: cs.maxWidth,
+        whiteSpace: tcs.whiteSpace,
+        overflow: tcs.overflow,
+        textOverflow: tcs.textOverflow,
+        textClient: text.clientWidth,
+        textScroll: text.scrollWidth,
+        ellipsized: text.scrollWidth > text.clientWidth + 1
+      };
+    };
+    stage.style.setProperty("width", "320px");
+    text.textContent = long;
+    text.hidden = false;
+    const tight = read();
+    stage.style.setProperty("width", "700px");
+    host.dispatchEvent(new CustomEvent("pf:gesture-skip", { detail: { direction: "left" } }));
+    const roomy = read();
+    if (held === "") {
+      stage.style.removeProperty("width");
+    } else {
+      stage.style.setProperty("width", held);
+    }
+    return {
+      ok: tight.zoom === "1"
+        && tight.stageW === 320
+        && tight.boxSizing === "border-box"
+        && tight.boxW <= 0.92 * 320 + 1
+        && tight.boxW > 0.5 * 320
+        && tight.left >= tight.stageLeft - 0.5
+        && tight.right <= tight.stageRight + 0.5
+        && tight.fontSize === "13px"
+        && tight.padding === "4px 12px"
+        && tight.maxWidth.includes("92%")
+        && tight.maxWidth.includes("440px")
+        && tight.whiteSpace === "nowrap"
+        && tight.overflow === "hidden"
+        && tight.textOverflow === "ellipsis"
+        && tight.ellipsized === true
+        && roomy.zoom === "1"
+        && roomy.stageW === 700
+        && roomy.fontSize === "14px"
+        && roomy.padding === "6px 16px"
+        && roomy.ellipsized === false,
+      why: null, tight, roomy, long
+    };
+  });
+  rows.push({
+    name: "toast pill stays inside a small stage (border-box 92% cap, ellipsized text, 480px density band)",
+    status: toastSmall.ok === true ? "pass" : "fail",
+    note: JSON.stringify(toastSmall) + " (expected boxSizing border-box, box <= 92% of the 320px stage, clipped text, 13px/4px 12px tight and 14px/6px 16px roomy)",
+    ms: null
+  });
+
   // The prototype-name intake: the panel lives in an OPEN shadow root, so a
   // page can append its own <option value="__proto__"> to the Color select.
   // A plain-object preset lookup answers the prototype chain too (PRESETS
