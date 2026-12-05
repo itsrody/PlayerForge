@@ -519,10 +519,11 @@ export class SettingsPanel {
    * it per open() keeps two document listeners out of the page's hot path for
    * shells whose panel is never (or rarely) opened; close()/destroy() abort
    * the per-open scope, so they die with the open state. Escape also gets a
-   * CloseWatcher where available (Chromium 131+; both manager sandboxes run
-   * the same globals, so the guard is a plain capability read): the UA then dismisses us even when a page-level
-   * keydown handler would otherwise swallow or reorder the event, and we do
-   * not depend on the event still bubbling to the shadow host.
+   * CloseWatcher (default-enabled since Chromium 126, so floor-guaranteed on
+   * the 158 baseline; both manager sandboxes run the same globals, so the
+   * guard is a plain capability read): the UA then dismisses us even when a
+   * page-level keydown handler would otherwise swallow or reorder the event,
+   * and we do not depend on the event still bubbling to the shadow host.
    */
   #armDismissal() {
     if (this.#dismissScope || this.#scope.disposed) {
@@ -558,8 +559,8 @@ export class SettingsPanel {
         this.#focusFallback()?.focus();
       }
     }, { signal });
-    // CloseWatcher is floor-guaranteed (Chromium 116; Firefox ships it too,
-    // in-page verified): the typeof gate
+    // CloseWatcher is floor-guaranteed (default-enabled since Chromium 126;
+    // Firefox ships it too, in-page verified): the typeof gate
     // this once wrapped died. The try/catch stays - the constructor can still
     // genuinely refuse (the per-message watcher budget / a gated page), and
     // the keydown path above dismisses regardless, so the feature degrades.

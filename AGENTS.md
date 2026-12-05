@@ -5156,3 +5156,72 @@ bundle is byte-stable (CSS fingerprint `8d53fced55a74961…`, 158.1kb).
 Battery receipt: five consecutive all-green full-battery runs across the
 comment reflow (111.6/111.3/111.1/111.4/111.3s, 284 PASS, 0 FAIL,
 0 skipped).
+
+**The HUD layout + icon-vocabulary audit batch (Dec 5 2026, user direction
+"chromify batch", the HUD half; src — `ui.js` markup + icon tables,
+`panel.js` CloseWatcher wording).** The layout/icon plane read front-to-back:
+`styles.css` (1728 lines), `ui.js` (construction helpers + icon factory +
+template cache), `toast.js`, `mount.js`, and `panel.js`'s stale-shape scan
+(CloseWatcher lattice, view-transition zoom, `#moveCapsule` translate,
+`#rollbackTo` slice, stepper/options slider). The sheet is clean: 51 `pf-*`
+classes all carry a JS producer (the bundle gate's class-vocabulary row is
+green), zero `@supports` blocks (the single occurrence is a comment sentence
+naming why the `@scope`/`@property` layers need no fallback on the 158
+baseline, so no dead fallback arms exist to retire), and the 134 comment
+blocks name live behavior or measured records. Suspects were probed on the
+gate's real engine rather than reasoned about:
+
+- **`--pf-media-paused`'s nested `@property` is registered** — the one
+  registration that lives inside `@layer { @scope }` (the sheet's layered
+  tail), exactly the shape the mount adoption's pocket retirement recorded.
+  A doc-adopted sheet registers both the plain and the layer+scope-nested
+  rule (`inherits:false; initial-value` reads `42` against an invalid `5px`
+  write), while a shadow-only adoption registers neither (`5px`) — so the
+  shipped `warmStyles()` document adoption is the load-bearing path, as the
+  mount record already claims. No change.
+- **Scoped `@container` size queries evaluate in an adopted sheet** from both
+  a document and a shadow-root adoption: a 200px container suppresses the
+  `(min-width: 330px)` arm and lights `(max-width: 260px)`. The mount
+  record's retirement of the `<style>` pocket carrier stands.
+- **`overflow: clip auto` is x=clip / y=auto, verified by scrollability** —
+  `scrollLeft = 40` does not take on the clip axis and does take on the auto
+  axis; the `auto` / `clip` / `hidden auto` controls pin the mapping. The
+  first probe's `auto/auto` read was its own instrument bug (a stray
+  `style.overflowX = ""` longhand rewrite clears the shorthand), recorded in
+  the artifact and re-probed through a real stylesheet declaration.
+- **`focusable="false"` on our icon SVG is inert on Blink 158** — it is not
+  an IDL property (`"focusable" in SVGElement.prototype` is false), it does
+  not move `tabIndex` (both spellings read `-1`), scripted `svg.focus()`
+  leaves `document.activeElement` on `BODY`, and a real driver Tab from a
+  preceding button lands on the following button. It is the SVG 1.1
+  Tiny/legacy-Edge spelling; `aria-hidden="true"` was already carrying the
+  icon's a11y contract.
+- **The vendor prefixes are imperative, kept as written** —
+  `-webkit-text-stroke` (no unprefixed shipping surface), the two
+  `::-webkit-slider-runnable-track`/`::-webkit-slider-thumb`
+  pseudo-elements (no unprefixed equivalent exists), and `appearance: none`
+  (the standard spelling, not a prefix).
+
+Adoptions: the inert `focusable="false"` left `svgIcon`; and the icon
+vocabulary shrank to its live set — canonical `play`, `pause`, `fullscreen`,
+`copy`, `download` had zero producers anywhere in src (there is no video
+transport bar; every panel action is an icon+label row) and 24 aliases had
+zero callers, so the tables are now **22 canonical + 4 aliases**
+(`fs-exit`→`exit-fullscreen`, `fs-exiting`→`down-arrow`, `fs-block`→`lock`,
+`pip`→`picture-in-picture`). Every live producer was re-verified to resolve
+through `canonicalName` (the volume family, arrows, down-arrow, resume,
+exit-fullscreen, picture-in-picture, fill-aspect, captions, color, reload,
+settings, trash, upload, link, chevrons, lock, alert; the four section
+icons; the toast producers across resume/subtitles/filter/actions/shell).
+The panel's two CloseWatcher comments also disagreed on the API's age
+("131+" vs "116"): browser-compat-data pins Chrome 126 / Firefox 149, so
+both now read default-enabled since Chromium 126, floor-guaranteed on 158.
+No counted census vocabulary moved (no listener/observer/timer, no
+`Date.now()` read, no regex build site). The bundle is `161937` →
+`160736` bytes (−1201); the CSS fingerprint is unchanged
+(`8d53fced55a74961…`) and `dist/playerforge.css` is byte-identical.
+Artifacts: `check/.tmp/css-layout-probe.mjs`, `property-nest-probe.mjs`,
+`doc-adopt-probe.mjs`, `overflow-probe.mjs`, `svg-focusable-probe.mjs` +
+their report JSONs, uncommitted per sweep convention. Battery receipt:
+three consecutive all-green full-battery runs (111.2/111.4/111.3s, 284
+PASS, 0 FAIL, 0 skipped).
