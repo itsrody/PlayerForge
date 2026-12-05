@@ -5117,3 +5117,42 @@ No counted census vocabulary moved (no new listener/observer/timer, no
 census is untouched by a literal-pattern removal). Battery receipt: three
 consecutive all-green full-battery runs (108.1/107.8/107.9s, 284 PASS,
 0 FAIL, 0 skipped).
+
+**The harness-comment cleanup batch (Dec 5 2026, user direction "chromify
+batch", the docs half; comment-only — no src or check behavior changed).**
+The leftover audit's one genuine non-historical Firefox-era class was the
+three harness-mechanism comments still describing Firefox/Marionette
+semantics, re-measured on the gate's real driver (chromedriver +
+Selenium WebDriver) and reworded to the measured Chromium facts.
+
+- **`dom.js` — the fs-row rationale.** The "a Marionette click carries user
+  activation" parenthetical became "a trusted chromedriver click carries
+  user activation", and the reason the synthetic-flip rows remain (a real
+  entry resizes the headless window out from under the viewport coordinate
+  frame) now names the measured resize: 1440x900 -> 800x600 on entry,
+  restored on exit (`check/.tmp/chromify-fsframe-probe.mjs`).
+- **`gestures.mjs` — the same arc's header comment.** Reworded to the
+  trusted-chromedriver-click availability and the measured 1440x900 ->
+  800x600 entry resize that keeps the synthetic-API-datum arc. The
+  `movementX` Chromium reading and every dated probe attribution in the
+  file stay untouched.
+- **`fan.mjs` — the page-stack witness rationale (two sites).** The
+  "Marionette eval stack / sandbox realm reports nowhere" mechanism was
+  measurably wrong on chromedriver: an `executeScript` sync throw surfaces
+  only to the driver call, and a task-scheduled throw DOES reach the page
+  `error` surface — but cross-origin-masked to a bare "Script error." with
+  no attributable message (`check/.tmp/chromify-harness-probe.mjs` H1,
+  `check/.tmp/chromify-realm-probe.mjs`). The row's real need is unchanged:
+  an attributable page-stack module-script witness, because the eval-stack
+  throw can never name itself on the surface the audit reads. Both the case
+  header and the row comment now state the measured pair.
+
+No counted census vocabulary moved (no listener/observer/timer, no
+`Date.now()` read, no regex build site). Every remaining `Firefox`/`Gecko`/
+`159`/`160`/`161` mention in `src`/`check`/README is a date-stamped
+measurement record or an explanatory comparison and stays by the standing
+convention. The edited comments are stripped in the minified dist, so the
+bundle is byte-stable (CSS fingerprint `8d53fced55a74961…`, 158.1kb).
+Battery receipt: five consecutive all-green full-battery runs across the
+comment reflow (111.6/111.3/111.1/111.4/111.3s, 284 PASS, 0 FAIL,
+0 skipped).

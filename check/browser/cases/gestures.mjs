@@ -163,9 +163,10 @@ export async function run({ session, boot }) {
   }))}`);
   // Element fullscreen, the synthetic-API-datum arc: the real driver
   // fullscreen course needs a user-activated requestFullscreen (probed
-  // available to a Marionette click) but the entry resizes the window out
-  // from under the rows' viewport coordinate frame, so the arc mounts the
-  // Fullscreen API's own datum - document.fullscreenElement, the exact
+  // available to a trusted chromedriver click) but the entry resizes the
+  // headless window (1440x900 -> 800x600) out from under the rows' viewport
+  // coordinate frame, so the arc mounts the Fullscreen API's own datum -
+  // document.fullscreenElement, the exact
   // property the gate's truth reads (FsGate.#truth) - and a synthetic
   // fullscreenchange fires the same update event a real entry would. The
   // real-driver horizontal drag then scrubs fs-style, proving the armed

@@ -762,9 +762,10 @@ export function layoutViewport() {
  * not a JS reading (its rejection stands in styles.css). visualViewport's
  * datum is out-of-layout occlusion no element rect can carry (the gate
  * verdict's witness-absence - the sheet's mirror, not this class). Real
- * element fullscreen IS driver-openable (a Marionette click carries user
- * activation - probed), but the synthetic-flip rows in gestures.mjs still
- * pin the fs flow's logic: resizing the driver window under a running case
+ * element fullscreen IS driver-openable (a trusted chromedriver click
+ * carries user activation - probed), but the synthetic-flip rows in
+ * gestures.mjs still pin the fs flow's logic: a real entry resizes the
+ * headless window (1440x900 -> 800x600, probed) under a running case, which
  * costs the coordinate frame the rows are written against.
  *
  * The rect is complete (x/y beside the dims in the same read) because its

@@ -7,13 +7,14 @@
  * the unit imports src/shared/runtime.js (import-clean by design)
  * straight from the working tree and exercises the class in the page.
  * The last row witnesses native dispatch isolation, and does so from a
- * page-realm stack: exceptions raised inside a Marionette eval stack -
- * sync or task-scheduled - report nowhere (the sandbox realm's error
- * surface is not the page's, probed), so the throw emits from a module
- * script the page itself imports, where the platform's report the
- * exception to the window error surface is the by-design behavior the
- * kernel's retired per-listener try/catch trusted. Witnesses run on both
- * listeners and the deliberate, asserted error sentences itself out of
+ * page-realm stack: an executeScript-eval throw never reaches the page's
+ * error surface (sync throws surface only to the driver call, and a
+ * task-scheduled throw arrives as a bare cross-origin-masked "Script
+ * error." with no attributable message - both probed on chromedriver), so
+ * the throw emits from a module script the page itself imports, where the
+ * platform's report of the exception to the window error surface is the
+ * by-design behavior the kernel's retired per-listener try/catch trusted.
+ * Witnesses run on both listeners and the deliberate, asserted error sentences itself out of
  * __pfErrors: a deliberate exception is not an accidental uncaught page
  * error (the menus case holds the same position for command throws).
  */
@@ -188,9 +189,10 @@ export async function run({ session, baseUrl }) {
   });
 
   // Native dispatch isolation, witnessed from a page-realm stack. Two
-  // probed harness facts shape this row: exceptions raised inside a
-  // Marionette eval stack - synchronously or from a task it scheduled -
-  // report nowhere (the sandbox realm's error surface is not the page's),
+  // probed chromedriver facts shape this row: an executeScript-eval throw
+  // never reaches the page's own error surface - a sync throw surfaces only
+  // to the driver call, and a task-scheduled throw arrives as a bare
+  // cross-origin-masked "Script error." with no attributable message -
   // while the same throw from a page-stack module script reports to the
   // window error surface normally. So the witness module script injected
   // from the eval turn owns the import, the dispatch, and the throw's
