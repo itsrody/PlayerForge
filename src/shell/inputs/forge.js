@@ -9,14 +9,34 @@ import { logger, Scope, delay } from "../../shared/runtime.js";
  * streams - the prevent-scope rule: a plain tap's whole native sequence
  * passes unclaimed, and only a LATCHED session (scrub/swipe at threshold,
  * hold at timeout, pinch at recognition) claims the stream from there on.
- * Native pan/scroll over the zone was still the one touch-pipeline claimant
- * worth hedging against before a session exists, so the touch-action CSS
- * set at construction carries that guarantee, and a guarded touchmove belt
- * reinforces it mid-stream while a session is owned. Only three listeners
- * cancel defaults now: the claimed-session touchmove belt, the wheel pinch
- * listener (subscribed only while fullscreen), and the click/dblclick
- * suppressors that swallow post-gesture activations.
+ * Passive on the pointer arms is documentation, not a dispatch cost: the
+ * flag prices the same either way (~217ns per synthetic pointermove dispatch
+ * on Chromium 158 over 200k), and pointer listeners cannot block a scroll at
+ * all - a trusted touch drag scrolls whatever the pointer arms do, and the
+ * element answers with a pointercancel the moment the UA takes the stream.
+ * What actually blocks it is the touch-action CSS set at construction: a
+ * trusted drag over the zone scrolls 0px against the 205px `touch-action:
+ * auto` control, and the one cancelable touchmove a stroke then delivers
+ * carries no default left to lose. The guarded touchmove belt is therefore
+ * the HOSTILE-HOST hedge - a host stylesheet that re-declares `touch-action:
+ * auto` over the zone (measured: belt on, scroll stays 0px; belt off,
+ * 205px) - priced at one preventDefault per claimed stroke. The wheel arm is
+ * the one place the flag decides behavior (see WHEEL_CAPTURE). Only three
+ * listeners cancel defaults now: the claimed-session touchmove belt, the
+ * wheel pinch listener (subscribed only while fullscreen), and the
+ * click/dblclick suppressors that swallow post-gesture activations.
  */
+// `passive: false` is load-bearing on the wheel arm, not spelling for a
+// future scope move. A passive wheel listener rides Chromium's compositor
+// path, where the scroll applies BEFORE the main-thread dispatch and the
+// event is hit-tested against the post-scroll layout - measured on 158 with
+// CDP wheel ticks: a 240px tick into a passive chain scrolled the page 240px
+// and delivered the wheel to the element now under the cursor instead of the
+// one the pointer was over (0 deliveries on the hit target), while a 20px
+// tick that left the pointer inside the same box delivered once with the
+// scroll already applied. The non-passive flag keeps dispatch ahead of the
+// scroll (a 240px control tick read scrollY 0 inside the handler and 240
+// after), so the pinch arm always sees the wheel its zone was under.
 const WHEEL_CAPTURE = { capture: true, passive: false };
 
 // Gesture calibration hoisted to module consts. TUNING is static (read-only
@@ -888,14 +908,20 @@ export class InputForge {
     zone.addEventListener("pointermove", (event) => this.#handlePointerMove(event), options);
     zone.addEventListener("pointerup", (event) => this.#handlePointerUp(event), options);
     zone.addEventListener("pointercancel", (event) => this.#handlePointerCancel(event), options);
-    // Belt under touch-action none: during a claimed session, touchmove
-    // carries no default that should win - scrolling or UA recognizers
-    // taking the stream out from under the latched stroke. Cancelled while
-    // claimed only, so plain taps and SDK streams stay native. The
-    // cancelable read keeps a no-op silent: a non-cancelable claimed move
-    // (UA already owns that sequence - scroll mid-progress) makes
-    // preventDefault a defined no-op whose only effect is engine-side
-    // intervention chatter, so there is nothing to assert there anyway.
+    // Hostile-host belt, redundant under our own touch-action: none. What
+    // actually stops a trusted drag from scrolling the zone is that CSS
+    // (measured on Chromium 158: 0px scrolled over the zone against 205px
+    // for the touch-action: auto control), and pointer listeners cannot
+    // block a scroll at all - a stroke scrolls through them and the zone
+    // gets a pointercancel when the UA takes the stream. But a host
+    // stylesheet can re-declare touch-action: auto over the zone, and there
+    // the belt is load-bearing (same probe: belt off scrolled 205px, belt
+    // on 0px), so it stays as the one arm that owns the scroll when our CSS
+    // loses. Cancelled while a session is claimed only, so plain taps and
+    // SDK streams stay native, and the cancelable read keeps a no-op
+    // silent: a non-cancelable claimed move (UA already owns that sequence
+    // - scroll mid-progress) makes preventDefault a defined no-op whose
+    // only effect is engine-side intervention chatter.
     zone.addEventListener("touchmove", (event) => {
       if (this.#streamClaimed && event.cancelable) {
         event.preventDefault();
