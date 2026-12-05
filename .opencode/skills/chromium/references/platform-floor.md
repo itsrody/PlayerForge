@@ -44,7 +44,7 @@ together; only the maps and patch numbers differ.
 | Stable | `159.0.8154.59`, `159.0.8154.58`, `158.0.8127.109`, `158.0.8127.91` | Dec 2 / Dec 2 / Dec 2 / Dec 1 |
 | Beta | `160.0.8195.7` | Dec 2 |
 | Dev | `161.0.8198.0` | Dec 4 |
-| Canary | `161.0.8201.0`, `161.0.8200.0`, `161.0.8199.2` | Dec 4 |
+| Canary | `161.0.8202.0`, `161.0.8201.0`, `161.0.8200.0` | Dec 5 / Dec 4 / Dec 4 |
 
 ### Android — the product's second platform
 
@@ -67,15 +67,23 @@ Probe note: `fetch_releases?platform=Android` is the working Android query;
 
 ## Brave channels (2026-12-05)
 
-Brave's release tags are synthetic and GitHub's `prerelease` flag is `false` on
-Nightly tags too, so read the **name prefix** (`Nightly` / `Beta` / `Release`),
-never `prerelease`, when classifying a channel.
+Brave's release tags are synthetic and GitHub's `prerelease` flag is unreliable,
+so read the **name prefix** (`Nightly` / `Beta` / `Release`), never `prerelease`,
+when classifying a channel. The flag flips within a single channel — on
+2026-12-05, Nightly `v1.103.10` reads `prerelease: true` while `v1.103.7` reads
+`false`, and `Release v1.101.62` reads `true`.
 
 | Brave channel | Release (date) | Chromium |
 | --- | --- | --- |
 | Stable | `v1.100.62` (Dec 2) | `158.0.8127.108` |
 | Beta | `v1.102.62` (Dec 4) | `159.0.8154.59` |
 | Nightly | `v1.103.10` (Dec 5) | `159.0.8154.59` |
+
+**Promotion witness.** A `Release`-prefixed tag is built and published before it
+is announced: `Release v1.101.62` (Dec 3, `159.0.8154.59`) exists in the GitHub
+tag list, but brave.com/latest still lists `v1.100.62` as the newest Release
+note. So the table above keeps stable at `v1.100.62`; re-check brave.com/latest
+before claiming Brave stable has left 158.
 
 Brave's maintainer line on 2026-12-05: "nightly and beta are on 159 currently,
 but stable is on 158." **Brave stable is on the floor**, so `target: ["chrome158"]`
@@ -127,9 +135,9 @@ observed on chromiumdash:
 - **158 — stable Nov 17 2026 (current floor)**
 - 159 — rolling into stable now (`159.0.8154.x` builds dated Dec 2); full
   rollout target Dec 8 2026
-- 160 — Beta since Dec 2 2026 (`160.0.8195.x`); stable target ≈ Jan 5 2027
-- 161 — Dev since Dec 4 2026 (`161.0.8198.0` / `161.0.8202.0` Canary); Beta
-  ≈ Dec 16 2026
+- 160 — Beta since Dec 2 2026 (`160.0.8195.x`); scheduled stable Jan 5 2027
+- 161 — Dev since Dec 4 2026 (`161.0.8198.0` / `161.0.8202.0` Canary), reaches
+  Beta Dec 16 2026, scheduled stable Jan 19 2027
 
 Do **not** use `chromiumdash/appspot.com/fetch_milestone_schedule?m=<n>` for a
 historical schedule: it ignores `m` and returns the current milestone's schedule.

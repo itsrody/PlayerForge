@@ -32,7 +32,7 @@ Two laws bind everything in this skill:
 | Manager floor | Violentmonkey 2.50+ MV3, `runAt: 'document_start'`, `allFrames: true` |
 | Injection API | `chrome.userScripts.register` + `configureWorld({csp, messaging})` |
 | Bundle | `dist/playerforge.user.js` ~158 KB IIFE + `pfStyle` `@resource` |
-| Battery | 289 rows, ~108 s, `npm test` |
+| Battery | 291 rows, ~108 s, `npm test` |
 | Channel parity | Android and desktop share the milestone schedule; both are mid-159 rollout on 2026-12-05 |
 | Brave stable | `v1.100.62` = Chromium `158.0.8127.108` — the floor is the shipping desktop engine today |
 | Brave for Android | extensions are a **flag-gated phase 1**, not plain support |
@@ -43,15 +43,21 @@ Release channels on 2026-12-05 (chromiumdash):
   over `158.0.8127.109` / `158.0.8127.108`
 - **Beta** `160.0.8195.7` (Mac) / `160.0.8195.6` (Android), Dec 2
 - **Dev** `161.0.8198.0`, Dec 4 (both platforms)
-- **Canary** `161.0.8201.0` (Mac, Dec 4) / `161.0.8202.0` (Android, Dec 5)
+- **Canary** `161.0.8202.0` (both platforms, Dec 5)
 - Milestone schedule: 158 → stable Nov 17 2026 (the floor), **159 → full stable
-  rollout Dec 8 2026** (rolling now), 160 → Beta since Dec 2 2026 (stable ≈ Jan 5
-  2027), 161 → Dev since Dec 4 2026 (Beta ≈ Dec 16 2026)
+  rollout Dec 8 2026** (rolling now), 160 → Beta since Dec 2 2026 (stable target
+  Jan 5 2027), 161 → Dev since Dec 4 2026 (Beta Dec 16 2026, stable target
+  Jan 19 2027)
 
 Brave on the same date: stable `v1.100.62` = `158.0.8127.108`, Beta `v1.102.62`
-= `159.0.8154.59`, Nightly `v1.103.10` = `159.0.8154.59`. Read the release
-**name prefix** for the channel; GitHub's `prerelease` flag is false on Nightly
-tags too. Brave for Android's extensions UI is flag-gated
+= `159.0.8154.59`, Nightly `v1.103.10` = `159.0.8154.59`. A `Release v1.101.62`
+tag exists (Dec 3, `159.0.8154.59`), but brave.com/latest still lists `v1.100.62`
+as the newest Release note, so treat `v1.101.62` as built-and-tagged, not yet
+promoted — re-check before claiming Brave stable has left the floor. Read the
+release **name prefix** for the channel: GitHub's `prerelease` flag disagrees
+with itself within one channel (`v1.103.10` true and `v1.103.7` false on
+Nightly; `Release v1.101.62` true), so the prefix is the only stable classifier.
+Brave for Android's extensions UI is flag-gated
 (`brave://flags/#brave-android-extensions`, off by default; issue #59354):
 tablets/foldables get the toolbar, phones run extensions with no entry point —
 phase 2.

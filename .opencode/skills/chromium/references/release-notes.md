@@ -3,7 +3,13 @@
 Source: `https://chromestatus.com/release-notes/<milestone>` (server-rendered;
 fetched 2026-12-05). chromestatus is the machine-readable per-milestone feature
 list, and each note links its shipping intent; the guided UI at
-`developer.chrome.com/release-notes` carries the same rows.
+`developer.chrome.com/release-notes` carries the same rows. Refresh with
+`node .opencode/skills/chromium/scripts/chromium-status.mjs --features`.
+
+The heading list mixes three kinds of row: web-platform ships (CSS/JS/DOM/
+Multimedia/Network), origin trials, and Chrome product-UI changes (for example
+"Updated Voice Search UI on Chrome for Android"). The first two can matter to a
+userscript; the third never does.
 
 Read the **relevance** column before proposing anything: a shipped feature with
 no consumer in this tree is a record entry, not an adoption.
@@ -59,7 +65,9 @@ do not re-add them as "not shipped".
 | Prerendered cross-origin iframes | none; relevant only as a future frame-model hazard |
 | `SpeechRecognitionResult` timestamps | none |
 | **MediaSession `setMicrophoneActive()`/`setCameraActive()` return promises** | none now; this is the MediaSession API family `media.js` already bridges |
-| WebTransport additions | none |
+| WebTransport datagram stream types, congestion control, keying material export | none |
+| ServiceWorker static routing: distinct `TypeError` for a cancelled race-network-and-fetch-handler fetch | none — no service worker; the tree's one network egress is the GM xhr relay |
+| Web Authentication Conditional UI passive mode (origin trial) | none (no credential surface) |
 
 ## 160 — Beta (Jan 5 2027)
 
@@ -76,6 +84,13 @@ do not re-add them as "not shipped".
 | Shared MessagePort for AudioWorklet | none |
 | Spec-compliant XML MIME detection | none |
 | WebTransport stats/errors | none |
+| Prompt API sampling mode | none (no on-device model surface) |
+| `SharedWorkerConnectEvent` empty-string data | none — the tree's cross-realm transport is `MessageChannel` ports and `postMessage`, not SharedWorker |
+| Web Bluetooth `maxWriteWithoutResponseSize` | none |
+| RTP header extension encryption | none |
+| WebAppLaunch: user activation on a focus-existing launch | none (no launch handler) |
+| Opening links in a split tab (origin trial) | none |
+| "Updated Voice Search UI on Chrome for Android" | none — a Chrome product-UI change, not a web platform surface |
 | `RTCPeerConnection.createDTMFSender()` removed | none |
 
 ## 161 — Dev / Canary (Beta Dec 16 2026)
@@ -83,7 +98,7 @@ do not re-add them as "not shipped".
 | Feature | Project relevance |
 | --- | --- |
 | **`color-mix()` with one or more colors** | the HUD already uses `color-mix()`; multi-color form is above floor |
-| CSS `line-clamp` | none |
+| CSS `line-clamp` | none — above the floor, so unusable by `src`, and no clamping consumer exists (the hint text is balance-wrapped, not truncated) |
 | CSS `random-item()` | none — the HUD is fixed ink; stochastic CSS has no consumer |
 | Tree-scope animation timeline names | none |
 | **`startViewTransition({ shadowRoots })`** | **This is the interesting one.** It implies pre-161 view transitions do not capture shadow-DOM elements — and the panel lives in the HUD shadow root. Measured on 158: shadow targets are NOT captured (see `css-engine.md`) |
