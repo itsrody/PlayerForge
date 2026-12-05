@@ -479,8 +479,8 @@ export async function run({ session }) {
       JSON.stringify(native.suffix)
     );
     st(
-      "native helper ledger: the attr walk stays inside the V8 band of Object.entries (the Firefox lead does not transfer)",
-      native.attrWalk.forIn.ms <= native.attrWalk.entries.ms * 1.35,
+      "native helper ledger: Object.entries is the adopted attr-walk shape (it leads the manual for-in walk on V8)",
+      native.attrWalk.entries.ms <= native.attrWalk.forIn.ms * 1.35,
       JSON.stringify(native.attrWalk)
     );
     st(

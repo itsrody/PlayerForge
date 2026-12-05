@@ -373,14 +373,17 @@ export class Scope {
  * subscriber, and `when()` is a one-shot event promise, not an audience.
  * The retired Mozilla-side claim (no native fan-out to adopt) is replaced
  * by this measured shape: the native operator is already the parent class.
- * Two pooling candidates were measured and declined on Firefox 159:
- * a pooled CustomEvent re-owned per emit via defineProperty runs
- * ~680ns/emit against ~1690ns for the fresh event - but a listener that
- * synchronously re-emits mid-dispatch throws InvalidStateError on a pooled
- * instance (an in-dispatch event cannot re-dispatch) while a fresh event
- * re-enters cleanly, and the settings bus is exactly that re-entrant shape
- * (foreign-merge journeys can re-enter subscribe-listened setters). The
- * ~1us/emit saved is noise against the real consumers: the reference-box
+ * Two pooling candidates were measured and declined: a reused CustomEvent
+ * whose pooled payload is mutated in place runs ~1458ns/emit against
+ * ~1660ns for the fresh event on the Chromium/V8 floor (a ~12% saving -
+ * re-measured in check/.tmp/v8-rewrite-probe.mjs; the Firefox-159 reading
+ * was ~680 vs ~1690 via defineProperty re-owning, a wider gap that still
+ * declined) - but a listener that synchronously re-emits mid-dispatch
+ * throws InvalidStateError on a pooled instance (an in-dispatch event
+ * cannot re-dispatch) while a fresh event re-enters cleanly, and the
+ * settings bus is exactly that re-entrant shape (foreign-merge journeys
+ * can re-enter subscribe-listened setters). The sub-microsecond/emit
+ * saved is noise against the real consumers: the reference-box
  * tick fans at most tens of times per second and the echo row budgets
  * 1000 emissions strictly within 400ms dominated by delivery, not
  * allocation. Fresh allocation stays.

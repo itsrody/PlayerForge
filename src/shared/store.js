@@ -224,8 +224,11 @@ class ConfigStore {
    * re-serializes the whole doc).
    *
    * Clone discipline: COPY-ON-WRITE along the touched paths instead of a full
-   * `structuredClone` of the document. The whole-doc clone was the dominant CPU
-   * cost of one write, and a stepper persists a single short path per step - so
+   * `structuredClone` of the document. On the Chromium/V8 floor a per-record
+   * `structuredClone` measures ~780ns against ~10ns for the spread copy this
+   * descent rides (check/.tmp/v8-rewrite-probe.mjs), so the whole-doc clone was
+   * the dominant CPU cost of one write; a stepper persists a single short path
+   * per step - so
    * only the nodes on those paths are minted fresh and every untouched branch is
    * shared with the cached doc. Sharing is safe because a shared branch is never
    * written through: each branch is replaced by its own copy before the walk
@@ -235,14 +238,14 @@ class ConfigStore {
    */
   setFields(fields) {
     const doc = { ...this.#readDoc() };
-    // for-in + hasOwn over Object.entries: the common setConfigValue() call
-    // passes a single-field object, and Object.entries allocates a pair array
-    // for it on every write (measured ~78 vs ~20 ns/op for a 3-key map).
-    for (const path in fields) {
-      if (!Object.hasOwn(fields, path)) {
-        continue;
-      }
-      const value = fields[path];
+    // Object.entries over a for-in + hasOwn walk: the native pair iterator is
+    // the FASTER shape on the Chromium/V8 floor even for the single-field /
+    // tiny maps this batch writer receives - measured ~13.6 vs ~19.1 ns/op
+    // prebuilt and ~28.3 vs ~33.9 fresh-from-literal in
+    // check/.tmp/v8-rewrite-probe.mjs (the Firefox-era "entries allocates,
+    // for-in wins" reading does not transfer). The per-write pair array is
+    // noise at this interaction rate, and own-only semantics are identical.
+    for (const [path, value] of Object.entries(fields)) {
       const segments = path.split(".");
       let node = doc;
       for (let i = 0; i < segments.length - 1; i++) {

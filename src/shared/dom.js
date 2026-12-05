@@ -81,8 +81,11 @@ const COMPACTION_RATIO = 4;
  * fast path keeps a wide margin) - which a mass-DOM-teardown batch can reach,
  * and which would escape the observer callback before the queue flag below is
  * set, silently dropping the whole batch. apply() stays the fast path for
- * every batch we actually see (measurably cheaper than an element-by-element
- * push loop), the walk only takes over where it is safe rather than fast.
+ * every batch we actually see (on the Chromium/V8 floor apply runs ~0.8-0.95
+ * ns/record against ~1.25-1.65 for the element-by-element push loop on the
+ * sub-cap batches the feed sees - check/.tmp/v8-rewrite-probe.mjs), and at
+ * the 65,536 cap the index walk turns both safer and faster (~1.2 vs ~3.0
+ * ns/record), so the two arms are right-shaped on either side of the guard.
  */
 const PUSH_APPLY_LIMIT = 65536;
 
@@ -423,15 +426,15 @@ export class DOMManager {
     const doc = parent?.ownerDocument ?? document;
     const node = doc.createElement(tag);
     if (attrs) {
-      // for-in + hasOwn over Object.entries: attr maps are tiny and built per
-      // tracked element, and Object.entries allocates a pair array plus the
-      // key/value arrays for every one - measured ~78 vs ~20 ns/op for a
-      // 3-key map. hasOwn keeps own-only semantics identical.
-      for (const key in attrs) {
-        if (!Object.hasOwn(attrs, key)) {
-          continue;
-        }
-        const value = attrs[key];
+      // Object.entries over a for-in + hasOwn walk: the native pair iterator
+      // is the FASTER shape on the Chromium/V8 floor even for these tiny
+      // (2-5 key) attr maps - measured ~13.6 vs ~19.1 ns/op prebuilt and
+      // ~28.3 vs ~33.9 fresh-from-literal in check/.tmp/v8-rewrite-probe.mjs
+      // (the Firefox-era "entries allocates, for-in wins" reading does not
+      // transfer). The pair array is noise at this per-element boot/human
+      // rate, and own-only semantics are identical for the literal maps the
+      // call sites pass.
+      for (const [key, value] of Object.entries(attrs)) {
         if (key === "class") {
           node.className = value;
         } else if (key === "style" && typeof value === "object") {

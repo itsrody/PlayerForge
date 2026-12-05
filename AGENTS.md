@@ -5026,3 +5026,53 @@ object-fit:contain }` is exactly the ownership PlayerForge must not adopt).
   `--safe-area-inset-top` reads `0px` while an env() probe still reports the
   emulated inset (non-vacuous), then exits, clears the override, and
   restores the window rect.
+
+**The V8 micro-shape rewrite batch (Dec 5 2026, user direction "V8
+optimizations and rewriting batch"; src — ui.js, dom.js, store.js, runtime.js;
+check — hotpaths ledger row; one adoption + three re-pins).** Four
+Firefox-era micro-shapes still quoted Gecko numbers in their comments; this
+batch re-measured each on the gate's real engine (Google Chrome
+158.0.8127.108 / V8) with parity asserted before any cost row and every
+arm sized far above the 0.1ms page-clock grain (the page `performance.now()`
+quantizes to 0.1ms on this floor). Artifact:
+`check/.tmp/v8-rewrite-probe.mjs` + `v8-rewrite-report.json`, uncommitted per
+sweep convention (the dated Firefox numbers stay as date-stamped truth).
+
+- **Adopted — attr walk rides `Object.entries`** (the one rewrite). The
+  `for-in` + `Object.hasOwn` walk in `el()` (ui.js), `DOMManager.createElement`
+  (dom.js), and `ConfigStore.setFields` (store.js) carried the Firefox-era
+  "entries allocates a pair array, for-in wins (~78 vs ~20 ns/op)" reading.
+  On V8 the native pair iterator is FASTER on exactly these tiny maps:
+  prebuilt 3-key ~13.6 vs ~19.1 ns/op (1.41×) and fresh-from-literal ~28.3 vs
+  ~33.9 ns/op (1.20×), with parity exact (own-enumerable string keys are the
+  same domain for-in + hasOwn enumerates). The per-call pair array is noise at
+  the boot/human rate these three sites run at, and the iterator drops the
+  manual own-key guard. The `hotpaths` native-helper row flipped direction to
+  pin the adoption (`entries.ms <= forIn.ms * 1.35`, live ~175 vs ~190ms over
+  200k×4-key rows) so a floor or src regression that restores the for-in lead
+  turns the row red.
+- **Re-pinned (shipped shape still wins) — mutation-feed append.** `push.apply`
+  is still the right fast path on V8 for every sub-cap batch the feed sees:
+  ~0.87/0.95/0.80 ns/record at 100/1,000/10,000 vs ~1.24/1.64/1.50 for the
+  index walk; at the 65,536 cap the ratio inverts and the walk wins (and is
+  the safe arm) at ~1.2 vs ~3.0 ns/record. The `PUSH_APPLY_LIMIT` docstring now
+  carries these V8 numbers, so both arms are pinned right-shaped on their side
+  of the guard.
+- **Re-pinned (declined) — Fan emit pooling.** A reused `CustomEvent` whose
+  pooled payload is mutated in place runs ~1458 vs ~1660 ns/emit (a ~12%
+  saving on V8; the Firefox-159 defineProperty-rewrite shape was a wider
+  ~680 vs ~1690). It still declines on the same structural ground — a listener
+  that synchronously re-emits mid-dispatch throws `InvalidStateError` on a
+  pooled instance while a fresh event re-enters cleanly, and the settings bus
+  is exactly that re-entrant shape — and the sub-microsecond/emit saved is
+  noise against delivery-dominated audiences. Docstring re-worded to the V8
+  pair with the Firefox reading kept as history.
+- **Re-pinned (declined) — whole-doc clone.** `structuredClone` per resume-shaped
+  record measures ~780ns on V8 against ~10ns for the spread copy the
+  copy-on-write descent rides (~78×), JSON round-trip ~310ns (~31×) — the
+  copy-on-write discipline is re-affirmed, now with the V8 receipt in the
+  `setFields` docstring.
+
+No counted census vocabulary moved (no new listener/observer/timer, no
+`Date.now()` read, no regex build site). Battery receipt: three consecutive
+all-green full-battery runs (108.3/108.2/108.1s, 284 PASS, 0 FAIL, 0 skipped).
