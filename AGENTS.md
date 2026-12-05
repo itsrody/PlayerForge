@@ -5308,3 +5308,48 @@ edge-to-edge, the HUD insets itself.
   probe), uncommitted per sweep convention. Battery receipt: three
   consecutive all-green full-battery runs (288 rows, 0 skipped;
   108.6/108.6/108.8s).
+
+**The media-plane native-operator audit (Dec 5 2026, user direction "resume
+the media.js native-operator audit"; src — media.js; one adoption + three
+re-pins).** The audit re-priced the media plane's remaining JS guards on the
+gate's real engine (Google Chrome 158.0.8127.108 / V8), with probe artifacts
+under `check/.tmp/` uncommitted per sweep convention. The measured engine
+facts first: `volume` does NOT clamp — an out-of-range finite write throws
+`IndexSizeError` and a non-finite write throws `TypeError` (so
+`nudgeVolume`'s `clamp(…, 0, 1)` is load-bearing, re-pinned); `currentTime`
+DOES clamp an out-of-range finite write (past-end → duration, negative → 0)
+but throws `TypeError` on `NaN` (so `#clampTarget`'s `Number.isFinite` is
+load-bearing, re-pinned); the element's `playbackRate` setter refuses
+negatives, sub-minimum and above-range values with `NotSupportedError` and
+non-finite with `TypeError`, accepting only 0 or a positive supported rate —
+yet `setPositionState` throws `TypeError` on `playbackRate: 0` while
+accepting a negative rate.
+
+**Adopted — the `sync()` zero-rate guard.** `ratechange` is in
+`MEDIA_SESSION_SYNC_EVENTS`, and a host that freezes the element with
+`playbackRate = 0` (accepted by the element) fires `ratechange` into
+`sync()`, whose unguarded `setPositionState({ playbackRate, … })` then threw
+`TypeError` as an uncaught cross-origin-masked "Script error." on the page
+surface (the attribution probe wrapped the call; the shipped bundle
+reproduced it). The guard returns after the `duration` check when
+`playbackRate === 0`, so the `playbackState` write still lands but the
+position write is skipped — `0` is the one throwable read the element can
+produce, and a frozen playhead has no position to extrapolate.
+
+**Re-pinned / corrected (no engine change).** `nudgeVolume` and
+`#clampTarget` carry the measured why (engine throws vs clamps);
+`metadataKeyOf` lost its dead `try/catch` — its "harness without a global
+document" premise died with the jsdom host, and both reads are DOMStrings on
+a live document realm (the multiline catch was not a census `catch {}` row);
+`#refreshMetadata`'s "~4 Hz sync clock" comment corrected to the real
+cadence (the two mutation witnesses + `loadedmetadata`, fingerprint-gated).
+
+**Battery proof.** The `media` case gains one row: a real host
+`video.playbackRate = 0` (accepted, readback 0) produces zero position IPCs
+and zero uncaught errors; a rate-2 flip then writes `playbackRate: 2`
+(positive control that the skip is the rate gate, not a dead handler), and a
+rate-1 restore writes again, error count unmoved (`frozen.calls = 0`,
+`rateTwoCalls = 1`, `rateOneCalls = 1`, `errors = 0`). No counted census
+vocabulary moved. Bundle `161922` → `161909` bytes; CSS fingerprint unchanged
+(`41f21328675b7183…`). Battery receipt: three consecutive all-green
+full-battery runs (289 rows, 0 skipped; 109.2/109.1/109.1s).

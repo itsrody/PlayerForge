@@ -1135,6 +1135,73 @@ export async function run({ session, boot }) {
     ms: null
   });
 
+  // The zero-rate freeze. The element accepts playbackRate = 0, yet
+  // setPositionState rejects playbackRate 0 with a TypeError on Chromium 158
+  // (a negative rate is accepted - measured), and ratechange is in the sync
+  // event set, so an unguarded read turned every rate-0 event into an
+  // uncaught DOM error on the page surface. The guard skips the position
+  // write; a positive rate flip must still write, proving the skip is the
+  // rate gate rather than a dead handler, and the error count must not move.
+  const errorsBeforeRate = await session.eval(function main() {
+    return (window.__pfErrors ?? []).length;
+  });
+  await session.eval(function main() {
+    const audit = window.__pfMsAudit;
+    if (audit) audit.positions.length = 0;
+    const v = document.querySelector("#check-video");
+    if (v) v.playbackRate = 0;
+  });
+  await sleep(300);
+  const frozen = await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    const audit = window.__pfMsAudit;
+    const calls = audit ? audit.positions.slice() : [];
+    return {
+      rate: v ? v.playbackRate : null,
+      calls: calls.length,
+      zeroRateCalls: calls.filter((c) => c.playbackRate === 0).length
+    };
+  });
+  await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    if (v) v.playbackRate = 2;
+  });
+  await sleep(300);
+  const fastRate = await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    const audit = window.__pfMsAudit;
+    const calls = audit ? audit.positions.slice() : [];
+    return {
+      rate: v ? v.playbackRate : null,
+      rateTwoCalls: calls.filter((c) => c.playbackRate === 2).length,
+      zeroRateCalls: calls.filter((c) => c.playbackRate === 0).length
+    };
+  });
+  await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    if (v) v.playbackRate = 1;
+  });
+  await sleep(300);
+  const rateRestored = await session.eval(function main() {
+    const v = document.querySelector("#check-video");
+    const audit = window.__pfMsAudit;
+    const calls = audit ? audit.positions.slice() : [];
+    return {
+      rate: v ? v.playbackRate : null,
+      rateOneCalls: calls.filter((c) => c.playbackRate === 1).length,
+      errors: (window.__pfErrors ?? []).length
+    };
+  });
+  rows.push({
+    name: "Media Session zero-rate freeze: rate 0 skips the position IPC and throws no uncaught error",
+    status: errorsBeforeRate === rateRestored.errors
+      && frozen.rate === 0 && frozen.calls === 0 && frozen.zeroRateCalls === 0
+      && fastRate.rate === 2 && fastRate.rateTwoCalls >= 1 && fastRate.zeroRateCalls === 0
+      && rateRestored.rate === 1 && rateRestored.rateOneCalls >= 1 ? "pass" : "fail",
+    note: JSON.stringify({ frozen, fastRate, rateRestored, errorsBeforeRate }),
+    ms: null
+  });
+
   // Android display-cutout edge-to-edge, end to end. The frame-level cover
   // assertion is only half the story: the fullscreen BOX must reach the
   // display too, and Chromium resolves the cutout mode at ENTRY, not at mount.

@@ -47,7 +47,10 @@ class MediaControls {
     return this.#isReady() || (Number.isFinite(this.#video.duration) && this.#video.duration > 0);
   }
 
-  /** Canonical absolute-position clamp: inside duration when we know it. */
+  /** Canonical absolute-position clamp: inside duration when we know it. The
+   *  non-finite gate is load-bearing on Chromium 158 - currentTime clamps an
+   *  out-of-range finite write but throws a TypeError on NaN - so a NaN never
+   *  reaches the media property. */
   #clampTarget(time) {
     if (!Number.isFinite(time)) {
       return 0;
@@ -153,6 +156,10 @@ class MediaControls {
       return;
     }
     const step = direction === "up" ? VOLUME_STEP : -VOLUME_STEP;
+    // The clamp is engine-required, not cosmetic: on Chromium 158 the volume
+    // setter throws IndexSizeError outside [0,1] and TypeError on a non-finite
+    // value instead of clamping, so the guard keeps the write inside the spec
+    // range before it ever lands.
     this.#video.volume = clamp(this.#video.volume + step, 0, 1);
   }
 
@@ -305,16 +312,12 @@ function metadataOf(video) {
 }
 
 /**
- * Fingerprint of the metadata inputs (title + poster). Empty when the DOM
- * realm is absent (test harness without a global document), which keeps the
- * staleness check and the stored key equal so refresh never loops there.
+ * Fingerprint of the metadata inputs (title + poster). Both are DOMString
+ * reads on a live document realm - every frame that boots a kernel has a
+ * document - so the read is total, no absence belt.
  */
 function metadataKeyOf(video) {
-  try {
-    return `${document.title} ${video.poster}`;
-  } catch {
-    return "";
-  }
+  return `${document.title} ${video.poster}`;
 }
 
 export function claimMediaSession(options) {
@@ -455,6 +458,18 @@ class MediaSessionBridge {
     if (!Number.isFinite(duration) || duration <= 0) {
       return;
     }
+    // setPositionState rejects a zero playbackRate with a TypeError on
+    // Chromium 158 (measured: a negative rate is accepted, zero throws), and
+    // a host that freezes the element with playbackRate=0 fires ratechange
+    // into this sync, so the unguarded read was an uncaught DOM error on every
+    // such event. The element's own rates are 0 or a positive supported value
+    // (its setter refuses negatives/non-finite), so 0 is the one throwable
+    // read; a frozen playhead has no position to extrapolate, so the last
+    // written state stands - the rate read is the one intake the duration
+    // guard did not cover.
+    if (playbackRate === 0) {
+      return;
+    }
     const position = currentTime < duration ? currentTime : duration;
     const quantum = MediaSessionBridge.#POSITION_EPSILON;
     const sentPosition = this.#positionState.position;
@@ -500,9 +515,11 @@ class MediaSessionBridge {
     if (this.#disposed) {
       return;
     }
-    // The write rides the ~4 Hz sync clock: a session surface invalidated
-    // without witness (released or displaced claim) must not kill the media
-    // clock's metadata read - the next metadata-key change re-arms it.
+    // A session surface invalidated without witness (released or displaced
+    // claim) must not kill the metadata write - the next fingerprint change
+    // re-arms it. The cadence is observer/loadedmetadata driven (the two
+    // mutation witnesses own it and their fingerprint compare gates the IPC),
+    // not the ~4 Hz sync clock this once rode.
     try {
       this.#session.metadata = metadataOf(this.#video);
     } catch {}
