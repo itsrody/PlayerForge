@@ -79,10 +79,18 @@ class MediaControls {
     try {
       await this.#video.play();
     } catch (err) {
-      // Interruptions by new loads and autoplay-policy rejections are
-      // ordinary; anything else is a real error worth surfacing.
+      // Interruptions by new loads and autoplay-policy refusals are ordinary.
+      // Anything else is logged, not rethrown: no caller owns a promise
+      // surface for it (the gesture and OS-media verbs fire and forget), and
+      // a terminal media failure already has its owner in the shell's
+      // `error`-event watcher (the toast). A rethrow here could only mint an
+      // unhandledrejection sentence on the page. Probed on Chromium 158: the
+      // reachable classes are exactly the two benign ones - NotSupportedError
+      // needs readyState 0, which #isReady() already refuses, and a decode
+      // failure after metadata leaves play() pending (MEDIA_ERR_DECODE, no
+      // settlement across an 8s window).
       if (!isBenignMediaPolicyError(err)) {
-        throw err;
+        logger.log("media", "play rejected:", err?.name ?? err);
       }
     }
   }

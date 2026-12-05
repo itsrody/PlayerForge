@@ -22,9 +22,12 @@ Readiness is two gates:
   `readyState` still 0) where the spec's default-playback-start parking rule makes
   a restore issued there real.
 
-`play()` throw-through is deliberate: media rethrows non-benign errors so gesture
-and panel callers own their failure surface. Exactly two errors classify as
-benign: `AbortError` (load interruption) and `NotAllowedError` (autoplay policy).
+`play()` logs a non-benign rejection at debug instead of rethrowing (measured
+Chromium 158: no caller owns a promise surface for it — the gesture and OS-media
+verbs fire and forget — and a terminal media failure already has its
+`error`-event owner in the shell). Exactly two errors classify as benign:
+`AbortError` (load interruption) and `NotAllowedError` (autoplay policy); those
+do not even log.
 
 ## Measured engine behaviour (Chromium 158)
 
@@ -39,6 +42,11 @@ benign: `AbortError` (load interruption) and `NotAllowedError` (autoplay policy)
 | `requestPictureInPicture` | present; **gate on `pictureInPictureEnabled`** (enterprise/embed policy can disable) |
 | `requestVideoFrameCallback` | present; callback carries `mediaTime` (painted frame's timeline position) |
 | `cancelVideoFrameCallback` | present |
+| `play()` rejection classes | only the two benign ones are reachable through the readiness gate; `NotSupportedError` needs `readyState 0`; a post-metadata decode failure leaves the promise **pending** (`MEDIA_ERR_DECODE`, no settlement over 8 s) |
+| `requestPictureInPicture()` without user activation | rejects `NotAllowedError` (the gesture claim in `media.js` holds) |
+| `setPositionState({ playbackRate: 0 })` | **throws TypeError** — the `sync()` zero-rate guard exists for a host that freezes the element at rate 0 |
+| `volume` outside [0,1] | **throws** `IndexSizeError`; non-finite throws `TypeError` — never clamps (`nudgeVolume`'s clamp is load-bearing) |
+| `currentTime` out of range | clamps a finite value; **`NaN` throws** `TypeError` (`#clampTarget`'s `isFinite` gate is load-bearing) |
 
 The clamp in `media.js` (`currentTime < duration` cap) is therefore
 *measured-necessary*, not defensive — the API rejects an overrun position.
@@ -46,8 +54,9 @@ The clamp in `media.js` (`currentTime < duration` cap) is therefore
 ## The Media Session bridge
 
 `MediaSessionOwner` claims `navigator.mediaSession` and pushes state from **nine**
-media events (`play`, `playing`, `pause`, `seeked`, `ended`, `durationchange`,
-`ratechange`, `timeupdate`, `visibilitychange`-driven lifecycle).
+media events (`play`, `pause`, `playing`, `ended`, `seeked`, `durationchange`,
+`ratechange`, `loadedmetadata`, `timeupdate`). There is no `visibilitychange` arm:
+the set is the media element's own events, and the bridge survives a hidden tab.
 
 - Position state is **1 s-epsilon deduped**: the 4 Hz `timeupdate` stream folds to
   ~1 browser-process write per second; duration/rate/seek/pause changes bypass the

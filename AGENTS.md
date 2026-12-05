@@ -1087,10 +1087,12 @@ iframes, same-origin and cross-origin:
   muted flip, and two playbackRate writes whose release (`endBoost`) is
   deliberately UNGATED so a mid-hold source swap cannot strand a boosted
   rate; the reads outside are shell aliases and resume/cue consumers, and
-  the one second play call is forge's bare-tap — native parity: its silence
-  logs real rejections to debug instead of rethrowing (media.play's
-  throw-through serves gesture/panel callers that own a failure surface; a
-  gesture surface with nothing to degrade into does not). Readiness is two
+  both play call sites own their failure the same way: forge's bare tap and
+  media.play() log a real rejection at debug instead of rethrowing (measured
+  Chromium 158: no caller owns a promise surface for either - the gesture and
+  OS-media verbs fire and forget - and a terminal media failure already has
+  its owner in the shell's `error`-event watcher; the gate-reachable
+  rejection classes are exactly the two benign ones). Readiness is two
   gates: `#isReady()` (readyState ≥ HAVE_METADATA) for everything
   timeline-independent, and `#canSeekNow()`, which additionally recognizes
   the MSE window (duration set, readyState still 0) where the spec's
@@ -3844,10 +3846,12 @@ stop at the first failure:
    why-docstring: a red row is answered by updating the gate's expect **and**
    the AGENTS.md census in the same commit, with the change's why — never by
    bumping the number alone. The error-path A→Z sweep classified every
-   throw/catch under comment-stripped src (6 throws, 34 catches) into
+   throw/catch under comment-stripped src (5 throws, 34 catches) into
    eight named classes, each with its why: **throw-through** (media's
-   play/PiP rethrow non-benign after the AbortError/NotAllowedError
-   filter — callers own a failure surface), **release-tail bare
+   PiP rethrow non-benign after the AbortError/NotAllowedError filter —
+   its one caller presents the failure; media.play's non-benign arm moved
+   to a debug log once no caller owned a surface, the §3 media bullet's
+   measured record), **release-tail bare
    catches** (panel-section destroy loop, MediaSession destroy belt,
    forge's two pointer-lift races — teardown must complete, not report),
    the **Scope isolation site** (`#runDisposer`: catch-log-never-rethrow,

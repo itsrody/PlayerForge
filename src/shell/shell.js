@@ -445,7 +445,7 @@ export class Shell {
     const host = this.#shellDom?.host;
     // Expose media state as CSS custom properties on the host so the shadow
     // DOM can style based on playing/paused without crossing the realm
-    // boundary. The :playing/:paused pseudo-classes are in-floor on 156
+    // boundary. The :playing/:paused pseudo-classes are in-floor on 158
     // (verified via selector probes) but match only in the video's realm;
     // from inside our shadow root they cannot select the page's video, so
     // custom properties bridge the gap.
