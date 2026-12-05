@@ -1204,6 +1204,45 @@ export async function run({ session, boot }) {
     window.__pfSafeArea = { mountMeta, armMeta: meta ? meta.getAttribute("content") : null, error: null };
   });
   await applySafeArea(cutoutInsets);
+  // Windowed gating leg: CDP is already publishing the cutout to env(), but
+  // the HUD chrome must NOT inset itself here - env() in a windowed/embedded
+  // document reports the WINDOW's insets, not the player region's. The token
+  // bridge stays at its 0px base until the shell is the fullscreen element.
+  const hudWindowed = await session.eval(function hudWindowedProbe() {
+    const host = document.querySelector(".pf-shell");
+    const root = host?.shadowRoot;
+    if (!root) return { missing: true };
+    const toast = root.querySelector("pf-toast");
+    const panel = root.querySelector(".pf-panel");
+    const cs = getComputedStyle(host);
+    const tcs = toast ? getComputedStyle(toast) : null;
+    const pcs = panel ? getComputedStyle(panel) : null;
+    const envEl = document.getElementById("pf-env-probe");
+    return {
+      top: cs.getPropertyValue("--pf-safe-top").trim(),
+      right: cs.getPropertyValue("--pf-safe-right").trim(),
+      bottom: cs.getPropertyValue("--pf-safe-bottom").trim(),
+      left: cs.getPropertyValue("--pf-safe-left").trim(),
+      toastTop: tcs ? tcs.top : null,
+      panelTop: pcs ? pcs.top : null,
+      panelRight: pcs ? pcs.right : null,
+      panelBottom: pcs ? pcs.bottom : null,
+      panelLeft: pcs ? pcs.left : null,
+      envTop: envEl ? Number.parseFloat(getComputedStyle(envEl).paddingTop) || 0 : -1
+    };
+  });
+  rows.push({
+    name: "hud safe area: windowed HUD chrome keeps its base offsets (safe tokens stay 0)",
+    status: hudWindowed && !hudWindowed.missing
+      && hudWindowed.top === "0px" && hudWindowed.right === "0px"
+      && hudWindowed.bottom === "0px" && hudWindowed.left === "0px"
+      && hudWindowed.toastTop === "12px"
+      && hudWindowed.panelTop === "0px" && hudWindowed.panelRight === "0px"
+      && hudWindowed.panelBottom === "0px" && hudWindowed.panelLeft === "0px"
+      ? "pass" : "fail",
+    note: JSON.stringify(hudWindowed),
+    ms: null
+  });
   const fsTrigger = await session.raw.findElement({ id: "pf-fs-trigger" });
   await session.raw.actions().click(fsTrigger).perform();
   await session.waitFor(function ready() {
@@ -1220,6 +1259,19 @@ export async function run({ session, boot }) {
     const cs = getComputedStyle(fe);
     const meta = document.querySelector('meta[name="viewport"]');
     const envEl = document.getElementById("pf-env-probe");
+    // The HUD half of the same story: the SDK container is the fullscreen
+    // element here, and the `:fullscreen .pf-shell` re-seed matches the host
+    // directly (a base declaration on the host shadows anything it would
+    // inherit from the container). From there the tokens inherit into the
+    // open shadow root where the toast and panel read them; read them and the
+    // two floating surfaces' computed placement.
+    const hudHost = document.querySelector(".pf-shell");
+    const hudRoot = hudHost?.shadowRoot;
+    const hudCs = hudHost ? getComputedStyle(hudHost) : null;
+    const toast = hudRoot?.querySelector("pf-toast");
+    const panel = hudRoot?.querySelector(".pf-panel");
+    const tcs = toast ? getComputedStyle(toast) : null;
+    const pcs = panel ? getComputedStyle(panel) : null;
     return {
       tag: fe.tagName.toLowerCase(),
       marked: fe.matches("[data-pf-shell]"),
@@ -1235,6 +1287,16 @@ export async function run({ session, boot }) {
       maxHeight: cs.maxHeight,
       insetVar: String(cs.getPropertyValue("--safe-area-inset-top")).trim(),
       envTop: envEl ? Number.parseFloat(getComputedStyle(envEl).paddingTop) || 0 : -1,
+      hudTop: hudCs ? hudCs.getPropertyValue("--pf-safe-top").trim() : null,
+      hudRight: hudCs ? hudCs.getPropertyValue("--pf-safe-right").trim() : null,
+      hudBottom: hudCs ? hudCs.getPropertyValue("--pf-safe-bottom").trim() : null,
+      hudLeft: hudCs ? hudCs.getPropertyValue("--pf-safe-left").trim() : null,
+      toastTop: tcs ? tcs.top : null,
+      toastLeft: tcs ? tcs.left : null,
+      panelTop: pcs ? pcs.top : null,
+      panelRight: pcs ? pcs.right : null,
+      panelBottom: pcs ? pcs.bottom : null,
+      panelLeft: pcs ? pcs.left : null,
       error: audit.error ?? null
     };
   });
@@ -1254,8 +1316,92 @@ export async function run({ session, boot }) {
     note: JSON.stringify(cutoutState),
     ms: null
   });
+  rows.push({
+    name: "hud safe area: fullscreen HUD chrome insets by the display cutout (toast + panel)",
+    status: cutoutState && !cutoutState.missing && !cutoutState.error
+      && cutoutState.envTop > 50
+      && cutoutState.hudTop === "96px" && cutoutState.hudRight === "24px"
+      && cutoutState.hudBottom === "48px" && cutoutState.hudLeft === "88px"
+      && cutoutState.toastTop === "108px"
+      && Math.abs(Number.parseFloat(cutoutState.toastLeft) - (cutoutState.viewport.w / 2 + 32)) < 1.5
+      && cutoutState.panelTop === "96px" && cutoutState.panelRight === "24px"
+      && cutoutState.panelBottom === "48px" && cutoutState.panelLeft === "88px"
+      ? "pass" : "fail",
+    note: JSON.stringify(cutoutState),
+    ms: null
+  });
   await session.eval("return document.exitFullscreen ? document.exitFullscreen().then(() => true).catch(() => false) : false");
   await session.waitFor(function left() {
+    return !document.fullscreenElement;
+  }, 4000).catch(() => {});
+
+  // Host-self leg: the re-seed's second selector arm (`.pf-shell:fullscreen`)
+  // covers the shape where our own host is the fullscreen element instead of
+  // an SDK ancestor. No shipped path requests that today, but the arm is in
+  // the sheet, so it gets a witness instead of living as an assumption:
+  // enter fullscreen on the host through the same trusted-click ceremony and
+  // read the tokens the arm matched.
+  await session.eval(function armSelf() {
+    const trigger = document.createElement("button");
+    trigger.id = "pf-fs-self-trigger";
+    trigger.textContent = "fs-self";
+    trigger.style.cssText = "position:fixed;left:0;top:30px;z-index:2147483647;width:48px;height:24px";
+    trigger.addEventListener("click", () => {
+      const host = document.querySelector(".pf-shell");
+      if (!host) {
+        window.__pfSafeArea.error = "no shell host";
+        return;
+      }
+      host.requestFullscreen().catch((err) => {
+        window.__pfSafeArea.error = String(err && err.message || err);
+      });
+    }, { once: true });
+    document.body.appendChild(trigger);
+  });
+  const selfTrigger = await session.raw.findElement({ id: "pf-fs-self-trigger" });
+  await session.raw.actions().click(selfTrigger).perform();
+  await session.waitFor(function hostFullscreen() {
+    const host = document.querySelector(".pf-shell");
+    return !!host && document.fullscreenElement === host;
+  }, 6000).catch(() => {});
+  await sleep(250);
+  const hudSelfArm = await session.eval(function selfProbe() {
+    const fe = document.fullscreenElement;
+    const host = document.querySelector(".pf-shell");
+    if (!fe || !host || fe !== host) {
+      return { missing: true, error: window.__pfSafeArea?.error ?? null };
+    }
+    const hudRoot = host.shadowRoot;
+    const cs = getComputedStyle(host);
+    const toast = hudRoot?.querySelector("pf-toast");
+    const panel = hudRoot?.querySelector(".pf-panel");
+    const tcs = toast ? getComputedStyle(toast) : null;
+    const pcs = panel ? getComputedStyle(panel) : null;
+    return {
+      matched: fe.matches(".pf-shell"),
+      top: cs.getPropertyValue("--pf-safe-top").trim(),
+      right: cs.getPropertyValue("--pf-safe-right").trim(),
+      bottom: cs.getPropertyValue("--pf-safe-bottom").trim(),
+      left: cs.getPropertyValue("--pf-safe-left").trim(),
+      toastTop: tcs ? tcs.top : null,
+      toastLeft: tcs ? tcs.left : null,
+      envTop: Number.parseFloat(getComputedStyle(document.getElementById("pf-env-probe")).paddingTop) || -1,
+      error: window.__pfSafeArea?.error ?? null
+    };
+  });
+  rows.push({
+    name: "hud safe area: the host-self fullscreen arm re-seeds the tokens too",
+    status: hudSelfArm && !hudSelfArm.missing && !hudSelfArm.error
+      && hudSelfArm.matched && hudSelfArm.envTop > 50
+      && hudSelfArm.top === "96px" && hudSelfArm.right === "24px"
+      && hudSelfArm.bottom === "48px" && hudSelfArm.left === "88px"
+      && hudSelfArm.toastTop === "108px"
+      ? "pass" : "fail",
+    note: JSON.stringify(hudSelfArm),
+    ms: null
+  });
+  await session.eval("return document.exitFullscreen ? document.exitFullscreen().then(() => true).catch(() => false) : false");
+  await session.waitFor(function leftSelf() {
     return !document.fullscreenElement;
   }, 4000).catch(() => {});
   await applySafeArea(zeroInsets);
@@ -1263,10 +1409,43 @@ export async function run({ session, boot }) {
     document.getElementById("pf-hostile-cutout")?.remove();
     document.getElementById("pf-env-probe")?.remove();
     document.getElementById("pf-fs-trigger")?.remove();
+    document.getElementById("pf-fs-self-trigger")?.remove();
     const meta = document.querySelector('meta[name="viewport"]');
     const mountMeta = window.__pfSafeArea?.mountMeta;
     if (meta && typeof mountMeta === "string") meta.setAttribute("content", mountMeta);
     delete window.__pfSafeArea;
+  });
+  // Restore leg: leaving fullscreen returns the HUD chrome to its base
+  // offsets (the token bridge is the fullscreen block's, not a persisted
+  // write), so a cutout never keeps padding the chrome once the shell is an
+  // embedded region again.
+  const hudRestored = await session.eval(function hudRestoredProbe() {
+    const host = document.querySelector(".pf-shell");
+    const root = host?.shadowRoot;
+    if (!root) return { missing: true };
+    const toast = root.querySelector("pf-toast");
+    const panel = root.querySelector(".pf-panel");
+    const cs = getComputedStyle(host);
+    const tcs = toast ? getComputedStyle(toast) : null;
+    const pcs = panel ? getComputedStyle(panel) : null;
+    return {
+      stillFullscreen: !!document.fullscreenElement,
+      top: cs.getPropertyValue("--pf-safe-top").trim(),
+      left: cs.getPropertyValue("--pf-safe-left").trim(),
+      toastTop: tcs ? tcs.top : null,
+      panelTop: pcs ? pcs.top : null,
+      panelLeft: pcs ? pcs.left : null
+    };
+  });
+  rows.push({
+    name: "hud safe area: leaving fullscreen returns HUD chrome to its base offsets",
+    status: hudRestored && !hudRestored.missing && !hudRestored.stillFullscreen
+      && hudRestored.top === "0px" && hudRestored.left === "0px"
+      && hudRestored.toastTop === "12px"
+      && hudRestored.panelTop === "0px" && hudRestored.panelLeft === "0px"
+      ? "pass" : "fail",
+    note: JSON.stringify(hudRestored),
+    ms: null
   });
   await session.normalizeWindowRect();
 

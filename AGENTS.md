@@ -5225,3 +5225,86 @@ Artifacts: `check/.tmp/css-layout-probe.mjs`, `property-nest-probe.mjs`,
 their report JSONs, uncommitted per sweep convention. Battery receipt:
 three consecutive all-green full-battery runs (111.2/111.4/111.3s, 284
 PASS, 0 FAIL, 0 skipped).
+
+**The HUD safe-area batch (Dec 5 2026, user direction "make the HUD chrome
+safe-area aware", the HUD half of the Android-cutout story whose frame half
+landed in `8ede873`; src — `styles.css`, check — the `media` case; one
+adoption, four battery rows).** The frame lever (`viewport-fit=cover` +
+the fullscreen box normalization) already made the fullscreen element reach
+the display; what it could not do is keep the floating chrome out from under
+the cutout, and the earlier supplied patch's blanket
+`:fullscreen video { object-fit: contain }` answer belongs to the
+letterbox-the-video family the tree refuses (the fill plane owns object-fit).
+So the batch closes the other half as a token bridge: the video stays
+edge-to-edge, the HUD insets itself.
+
+- **The bridge, and why it must name the host.** `--pf-safe-top/right/
+  bottom/left` are declared `0px` on `.pf-shell` (the host) as the
+  windowed/embedded base, and re-seeded from `env(safe-area-inset-*, 0px)` by
+  ONE fullscreen-gated rule with both arms — `:fullscreen .pf-shell` (the
+  measured product shape: the SDK's container or the SDK's own fullscreen
+  wrapper is the fullscreen element and our host sits inside it) and
+  `.pf-shell:fullscreen` (our host being the fullscreen element). The base
+  lives on the host because that is what makes the tokens inherit into the
+  open shadow root, and it is also why inheritance cannot carry the cutout:
+  a declaration on the host shadows anything it would inherit from the
+  fullscreen ancestor. Measured on real Chromium 158 with CDP-emulated
+  insets 96/24/48/88: the container-fullscreen shape read `0px` while the
+  fullscreen container itself carried the real insets, and the tokens only
+  flipped once the re-seed selector matched the host directly. A
+  video-element fullscreen needs no arm (the host is not in that subtree, so
+  the HUD is not in the top layer either).
+- **Two inset vocabularies, deliberately disjoint.** `[data-pf-shell]:
+  fullscreen` keeps its eight `--safe-area-inset-*`/`--safe-area-max-inset-*`
+  `0px !important` pins — a host-CSS belt that zeroes the common
+  page-author custom-property convention so host padding cannot letterbox
+  the box. The re-seed reads `env()`, which is engine-owned and still
+  reports the real cutout through those pins; the box row records the pair
+  live (`insetVar: "0px"`, `envTop: 96`), which is what keeps the new HUD
+  row non-vacuous.
+- **Consumers (every floating surface, one token set).** Toast
+  `top: calc(12px + var(--pf-safe-top))` and
+  `max-width: min(calc(92% - var(--pf-safe-left) - var(--pf-safe-right)),
+  440px)`; the panel's base `inset` becomes the four tokens with `width`
+  `min(380px, calc(100% - 24px - L - R))` and `max-height`
+  `calc(100% - 24px - T - B)`, so the auto-margin centering centers inside
+  the visible display; the ≤520px arm adds the tokens to its offset chain;
+  the coarse bottom sheet stacks `safe-bottom` on top of the existing
+  `--pf-vv-inset-bottom` mirror and subtracts both vertical tokens from its
+  height; the landscape-coarse block and the compact bottom-sheet override
+  follow the same shape. Cue slots stay `inset: 0` on purpose — that layer
+  is the picture-mapped coordinate space, and an env() inset there would
+  shrink the mapping rather than the paint. `::backdrop` stays undeclared
+  (the frame probe measured the UA default already black).
+- **Toast centering moved to the safe box, and the minifier decided the
+  arithmetic.** Centering on the raw layer leaves the pill visibly off-center
+  under an asymmetric cutout (88/24 horizontal insets move the safe midpoint
+  32px). The half-difference therefore rides a FLAT sum chain —
+  `left: calc(50% + var(--pf-safe-left) / 2 - var(--pf-safe-right) / 2)` —
+  rather than a parenthesized `(a - b) / 2`: the minifier's whitespace rules
+  (§1) would strip the run before `(` after the `+` infix and emit `+(`,
+  which calc rejects, while `/` needs no surrounding whitespace, so the flat
+  form survives with every operand a bare token (the built sheet reads
+  `var(--pf-safe-left)/ 2 - var(--pf-safe-right)/ 2` and the glue scan stays
+  empty). The row pins the result at `toastLeft: 432px` on the 800px-wide
+  fullscreen viewport — exactly `400 + (88 - 24) / 2`.
+- **Battery proof (four rows, `media` case).** Windowed gating: CDP already
+  publishes the cutout to `env()`, but the chrome keeps its base offsets
+  (tokens `0px`, toast `12px`, panel inset `0`, with `envTop: 96` proving the
+  insets are real and ignored). Container fullscreen: box at 0,0/800×544
+  with `viewport-fit=cover` re-asserted on entry, tokens `96/24/48/88`, toast
+  `108px`/`432px`, panel inset `96/24/48/88`. Host-self fullscreen through a
+  trusted-driver click on a temporary trigger + `host.requestFullscreen()`:
+  `document.fullscreenElement === host`, the same token set and toast offset,
+  so the second selector arm is witnessed rather than assumed. Leave
+  fullscreen: everything returns to the base offsets (the bridge is
+  fullscreen state, not a persisted write).
+- No counted census vocabulary moved: the bridge adds no listener, observer,
+  timer, `Date.now()` read, or regex build site, and the four tokens are
+  CSS-only with live readers (the token plane was never machine-counted).
+  Bundle `160736` → `161922` bytes, CSS fingerprint
+  `8d53fced55a74961…` → `41f21328675b7183…`. Artifact:
+  `check/.tmp/hud-safe-area-probe.mjs` (the inheritance/env/CDP emulation
+  probe), uncommitted per sweep convention. Battery receipt: three
+  consecutive all-green full-battery runs (288 rows, 0 skipped;
+  108.6/108.6/108.8s).

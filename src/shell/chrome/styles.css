@@ -7,10 +7,11 @@
    Realm split (ONE shared sheet, adopted by BOTH the document and each
    shadow root - a single replaceSync upgrades every reference):
 
-   * Document-realm rules (`.pf-shell` tokens + `[data-pf-shell]:fullscreen`)
-     are the ONLY selectors allowed to match light-DOM. They stay
-     unlayered and unscoped so they keep top cascade rank against the
-     host page's own CSS.
+   * Document-realm rules (`.pf-shell` tokens, the `:fullscreen`-gated
+     safe-area re-seed, and `[data-pf-shell]:fullscreen`) are the ONLY
+     selectors allowed to match light-DOM. They stay
+     unlayered and unscoped so they keep top cascade
+     rank against the host page's own CSS.
    * The entire component surface lives in `@layer pf-hud { @scope
      (.pf-hud-layer) { ... } }`. In the shadow realm the HUD layer is the
      scope root, so every `.pf-*` class matches there exactly as before.
@@ -79,6 +80,25 @@
   --pf-space-md: 8px;
   --pf-space-lg: 10px;
 
+  /* Fullscreen safe-area offsets (display cutouts): the additive inset every
+     floating HUD surface (toast, panel, bottom sheet) reads on top of its own
+     base offset. Zero while windowed or embedded on purpose - env() there
+     reports the WINDOW's insets, not the player region's, so padding the
+     chrome by them would inset it inside a letterboxed embed. The
+     `:fullscreen` re-seed below overwrites them from the real cutout, and it
+     has to target THIS host directly rather than inherit from the fullscreen
+     element: the fullscreen element is normally the SDK's own container (an
+     ancestor), and a declaration here always shadows an inherited value
+     (measured: the container-fullscreen shape read 0px while the container
+     itself carried the real insets). They are a different vocabulary from the
+     --safe-area-inset-* pins in the fullscreen block: those zero a host-author
+     convention, while env() is engine-owned and still reports the real
+     cutout, which is exactly what the re-seed reads. */
+  --pf-safe-top: 0px;
+  --pf-safe-right: 0px;
+  --pf-safe-bottom: 0px;
+  --pf-safe-left: 0px;
+
   /* In-panel controls (cells, steppers, ghost buttons) stay flat tinted
      surfaces - cheap to paint and never doubled against the sheet's own
      ink. Only the two floating sheets compose the ink system. */
@@ -138,7 +158,16 @@
    name the declarations are inert. Measured on Chromium 158 with
    CDP-emulated cutout insets: the fullscreen element already lands at
    0,0/viewport with zero margin and padding on desktop, so this is the
-   Android-shape belt rather than a desktop correction (AGENTS.md). */
+   Android-shape belt rather than a desktop correction (AGENTS.md).
+
+   The --safe-area-inset-* pin family is a host-CSS belt with a separate job:
+   it zeroes the common host-author custom-property convention so a page's
+   env()-derived padding cannot letterbox the fullscreen box. The --pf-safe-*
+   re-seed below is the HUD's own half: the frame box reaches the display,
+   and the display's cutout is then honored by the floating chrome (toast,
+   panel, bottom sheet) instead of by letterboxing the video. env() is
+   engine-owned and still reports the real cutout, which is exactly what the
+   re-seed reads. */
 [data-pf-shell]:fullscreen {
   position: fixed !important;
   inset: 0 !important;
@@ -156,6 +185,26 @@
   --safe-area-max-inset-right: 0px !important;
   --safe-area-max-inset-bottom: 0px !important;
   --safe-area-max-inset-left: 0px !important;
+}
+
+/* The safe-area re-seed: tokens go from the windowed 0px base to the real
+   display cutout while the HUD is actually in the top layer. The gate is
+   native fullscreen state, not a stamped attribute: `:fullscreen .pf-shell`
+   covers the ordinary shape (the SDK container / shell wrapper is the
+   fullscreen element and our host is inside it), and `.pf-shell:fullscreen`
+   covers the host itself being the fullscreen element. Both must name the
+   host, because the base declaration on `.pf-shell` shadows any value the
+   host would otherwise inherit from an ancestor - measured on Chromium 158
+   with CDP-emulated insets, where the container-fullscreen shape read 0px
+   until the re-seed matched the host directly. A video-element fullscreen
+   needs no arm: the host is not in that subtree, so the HUD is not in the
+   top layer either. */
+:fullscreen .pf-shell,
+.pf-shell:fullscreen {
+  --pf-safe-top: env(safe-area-inset-top, 0px);
+  --pf-safe-right: env(safe-area-inset-right, 0px);
+  --pf-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --pf-safe-left: env(safe-area-inset-left, 0px);
 }
 
 /* Register the cue-position custom properties as syntax-typed so Blink can
@@ -453,8 +502,17 @@
       align-items: center;
       gap: var(--pf-space-sm);
       position: absolute;
-      top: 12px;
-      left: 50%;
+      top: calc(12px + var(--pf-safe-top));
+      /* Centered on the SAFE box, not the raw layer: under an asymmetric
+         cutout the visible display's midpoint sits half the inset difference
+         away from the layer's (measured: 88/24 left/right insets move the safe
+         midpoint 32px). The half-difference is written as a flat sum chain on
+         purpose - a parenthesized "(a - b) / 2" operand would minify to "+("
+         after the infix, which calc rejects, while this form keeps every
+         operand a bare token. The max-width below subtracts the same tokens,
+         so a pill capped at 92% - L - R always fits inside the safe box once
+         it is centered here. */
+      left: calc(50% + var(--pf-safe-left) / 2 - var(--pf-safe-right) / 2);
       z-index: var(--pf-z-toast);
       /* Dedicated translate property (Chrome 104+) - keeps centering out of
          the transform property, so transform-based animations on the toast
@@ -469,7 +527,7 @@
       font-size: var(--pf-font-lg);
       font-weight: 500;
       line-height: 1;
-      max-width: min(92%, 440px);
+      max-width: min(calc(92% - var(--pf-safe-left) - var(--pf-safe-right)), 440px);
       white-space: nowrap;
       overflow: hidden;
       pointer-events: none;
@@ -609,13 +667,15 @@
       /* Closed by default; @starting-style keys off the display flip. Centered
          on the shell host via auto margins (no translate), so the open/close
          animation is a pure opacity fade. Breakpoint modes override the
-         inset placement directly. */
+         inset placement directly. The inset tracks the fullscreen safe area
+         (zero while windowed), so auto margins center the sheet within the
+         visible display rather than under a cutout. */
       display: none;
-      inset: 0;
+      inset: var(--pf-safe-top) var(--pf-safe-right) var(--pf-safe-bottom) var(--pf-safe-left);
       margin: auto;
-      width: min(380px, calc(100% - 24px));
+      width: min(380px, calc(100% - 24px - var(--pf-safe-left) - var(--pf-safe-right)));
       height: fit-content;
-      max-height: calc(100% - 24px);
+      max-height: calc(100% - 24px - var(--pf-safe-top) - var(--pf-safe-bottom));
       overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-width: thin;
@@ -1476,10 +1536,10 @@
     @media (max-width: 520px) {
       .pf-panel {
         width: auto;
-        max-height: calc(100% - 16px);
-        top: var(--pf-space-md);
-        right: var(--pf-space-md);
-        left: var(--pf-space-md);
+        max-height: calc(100% - 16px - var(--pf-safe-top) - var(--pf-safe-bottom));
+        top: calc(var(--pf-space-md) + var(--pf-safe-top));
+        right: calc(var(--pf-space-md) + var(--pf-safe-right));
+        left: calc(var(--pf-space-md) + var(--pf-safe-left));
         bottom: auto;
         margin: 0;
       }
@@ -1493,10 +1553,10 @@
     @media (max-width: 520px) and (pointer: coarse) {
       .pf-panel {
         top: auto;
-        bottom: calc(var(--pf-space-md) + var(--pf-vv-inset-bottom, 0px));
-        left: var(--pf-space-md);
-        right: var(--pf-space-md);
-        max-height: min(62vh, calc(var(--pf-vv-height, 100vh) - 2 * var(--pf-space-md)));
+        bottom: calc(var(--pf-space-md) + var(--pf-vv-inset-bottom, 0px) + var(--pf-safe-bottom));
+        left: calc(var(--pf-space-md) + var(--pf-safe-left));
+        right: calc(var(--pf-space-md) + var(--pf-safe-right));
+        max-height: min(62vh, calc(var(--pf-vv-height, 100vh) - 2 * var(--pf-space-md) - var(--pf-safe-top) - var(--pf-safe-bottom)));
         margin: 0;
         /* Derived radius (R6): the sheet keeps its token as the largest HUD
            radius in the bottom-sheet variant too - the hardcoded literal
@@ -1516,10 +1576,10 @@
        icon-only tabs. */
     @media (orientation: landscape) and (pointer: coarse) and (max-height: 480px) {
       .pf-panel {
-        inset: 0;
+        inset: var(--pf-safe-top) var(--pf-safe-right) var(--pf-safe-bottom) var(--pf-safe-left);
         margin: auto;
-        width: min(340px, 45vw);
-        max-height: 70vh;
+        width: min(340px, calc(45vw - var(--pf-safe-left) - var(--pf-safe-right)));
+        max-height: calc(70vh - var(--pf-safe-top) - var(--pf-safe-bottom));
         border-radius: var(--pf-radius-lg);
       }
       .pf-tab-label { display: none; }
@@ -1658,10 +1718,10 @@
         @media (max-width: 520px) and (pointer: coarse) {
           width: auto;
           top: auto;
-          bottom: var(--pf-space-sm);
-          left: var(--pf-space-sm);
-          right: var(--pf-space-sm);
-          max-height: 56vh;
+          bottom: calc(var(--pf-space-sm) + var(--pf-safe-bottom));
+          left: calc(var(--pf-space-sm) + var(--pf-safe-left));
+          right: calc(var(--pf-space-sm) + var(--pf-safe-right));
+          max-height: calc(56vh - var(--pf-safe-top) - var(--pf-safe-bottom));
           border-radius: 14px 14px 0 0;
           border-left: none;
           border-right: none;
