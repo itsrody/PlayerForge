@@ -5605,3 +5605,65 @@ expected=127.0.0.1 legacyThrows=true`). No listener/observer/timer,
 `Date.now()` read, or `RegExp.escape` build site moved. Battery receipt:
 three consecutive all-green full-battery runs (291 rows, 0 skipped;
 108.3/110.3/108.0s).
+
+**The shared-plane Chromium re-price (Dec 5 2026, user direction "review
+`src/shared` for Chromium-native improvement candidates"; post-`e55a469`,
+record-only, audit-clean).** The five shared planes (`core`/`runtime`/`dom`/
+`page`/`store`) were already audit-clean on the Firefox series (sweeps #10,
+#12, #13); this batch re-prices their remaining JS micro-shapes on the gate's
+engine (Google Chrome `158.0.8127.108` / V8) with parity asserted before every
+cost row and every arm sized above the 0.1 ms page-clock grain (two-arm
+interleaved A/B). Artifact: `check/.tmp/shared-native-probe.mjs` +
+`shared-native-report.txt`, uncommitted per sweep convention. Three candidate
+axes measured, all three declined on the rate axis; no src change earned
+adoption.
+
+- **(T) `TitleSanitizer.sanitize`'s trailing `.trim()` is provably redundant
+  — and removing it saves nothing at its real rate.** `LEAD_PUNCT_RE`
+  (`^[\s…]+`) and `TRAIL_PUNCT_RE` (`[\s…]+$`) both include `\s` and are
+  anchored, so after both replaces the string already has no leading or
+  trailing whitespace; the `.trim()` that follows is a dead second scan. The
+  probe proves it byte-exactly: over a 6,025-input corpus (25 handpicked edge
+  shapes — whitespace-only, code-only, brackets-only, non-Latin, em/en-dash
+  salad, BOM/NBSP — plus 6,000 seeded-fuzz strings) the with-trim and
+  without-trim forms agree on every output (0 mismatches) and the intermediate
+  never violates the premise (0 `s.trim() !== s`). But the sanitizer memoizes
+  on the raw input (`#input`/`#output`), so the chain runs only on a
+  memo-MISS — one distinct title per shell, and the top-frame responder's hot
+  shape (an unchanged title re-sanitized per request) is a hit. At 51,200
+  memo-miss calls the with-trim/without-trim pair reads 24.3 vs 24.1 ms
+  (pass-2), a ~4 ns/call delta inside run-to-run noise — below the noise scale
+  the series declines (25 ns/tick, ~1 µs/emit, 15 ns/boot). Declined as a
+  boot-rate zero; the redundancy is recorded, not adopted.
+- **(B) `boundaryContains`'s allocation-free twin is 2.2× faster — and it is
+  boot-rate noise.** The shipped form builds up to four template strings
+  (`${b}.` / `.${b}` / `${a}.` / `.${a}`); an allocation-free
+  `startsWith`/`endsWith` + `charCodeAt(.)`-check form is byte-identical over
+  18,024 pairs (0 mismatches, 6,000 seeded sub/super-domain fuzz included)
+  and consistently ~2.2× faster (7.0 → 3.2 ms per 256,000 calls, ~27 → ~12.5
+  ns/call, all four passes). But `boundaryContains` rides only
+  `domainsMatch`/`domainScore`, which the resume tracker calls once per shell
+  boot over a 1–2-candidate path bucket (`findMatch`), so the saving is
+  ~15 ns/boot — noise. The shipped form is also already native
+  (`startsWith`/`endsWith` are the engine ops; the twin only drops template
+  allocations), so the native-first bar is neutral. Declined on rate.
+- **(M) `DOMManager.markAttribute`/`markStyle`'s array `.find` is the right
+  shape at the real size.** Against a `WeakMap<el, Set>` dedupe: at the
+  realistic size-2 rollback (the shell marks video + container) the array
+  `.find` is equal-or-faster (~1.5 vs ~1.8 ms per 512k), and it only loses at
+  size 4 (3.2 vs 2.1) and 8 (6.1 vs 2.1) — sizes no manager reaches, on a
+  mount-rate path (once per shell). Both arms record exactly once (parity).
+  Declined; shipped shape kept.
+
+Re-verified, no candidate: `hashEntry`'s djb2 charCode loop and
+`DomainMatcher.#boundedLevenshtein`'s two reused `Int32Array` scratch rows have
+no in-realm native equivalent (the delegation probe already declined
+`structuredClone` and confirmed `Map.groupBy` only fits resume's
+`#buildByPath`), both band-bounded and checkpoint/ranking-rate; `store.js`'s
+`Object.entries` + `.at(-1)` copy-on-write walkers and `dom.js`'s
+`push.apply`/`Object.entries` feed are the V8-rewrite batch's shipped shapes;
+`core.js` carries no intake or loop; `runtime.js`'s boot/teardown
+`runSteps`/`Scope` walks and Fan's fresh-`CustomEvent` emit ride their recorded
+(re-entrancy) declines. The `catch {}` / `Date.now()` / Fan / Scope / egress /
+`RegExp.escape` census counts are unmoved (no src change). Battery receipt: one
+green full-battery run (291 rows, 0 skipped) on the unchanged tree.
