@@ -25,15 +25,17 @@ const EDITABLE_SELECTOR =
 /**
  * Equal-write custom-property sync onto the shell host, the one guard both
  * CSS-var mirrors run through. The engine skips a same-value setProperty
- * outright (measured clean on 159: 375ns next to a 250ns clean read on a
- * 4200-node tree), but a CHANGED custom property walks every inheriting
- * descendant - ~90ns/node, ~379us over that tree - even with no consumer of
- * the var, where a changed class/attribute costs only an element-local ~333ns.
- * Event storms - the pause-flip transitions on the media clock, visualViewport
- * resize/scroll while the URL bar collapses per frame - carry real flips per
- * event, so each prop must write only on an actual flip and the compare must
- * cost nothing the write would not (measured in the media-vars row this
- * guard replaces; the state Map is that free compare).
+ * outright - the Firefox-era numbers (159: 375ns next to a 250ns clean read
+ * on a 4200-node tree) hold in direction on the Chromium 158 floor, re-priced
+ * there as ~267ns same-value write against a ~200ns clean read. A CHANGED
+ * custom property still walks every inheriting descendant (~241ns/node,
+ * ~1.01ms over that tree) even with no consumer of the var, while a changed
+ * class/attribute costs only an element-local ~1.53us . Event storms - the
+ * pause-flip transitions on the media clock, visualViewport resize/scroll
+ * while the URL bar collapses per frame - carry real flips per event, so each
+ * prop must write only on an actual flip and the compare must cost nothing the
+ * write would not (measured in the media-vars row this guard replaces; the
+ * state Map is that free compare).
  */
 function cssVarSyncer(host, specs) {
   const state = new Map();

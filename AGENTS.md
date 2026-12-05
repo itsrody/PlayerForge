@@ -5076,3 +5076,44 @@ sweep convention (the dated Firefox numbers stay as date-stamped truth).
 No counted census vocabulary moved (no new listener/observer/timer, no
 `Date.now()` read, no regex build site). Battery receipt: three consecutive
 all-green full-battery runs (108.3/108.2/108.1s, 284 PASS, 0 FAIL, 0 skipped).
+
+**The Chromium ingest re-price batch (Dec 5 2026, user direction "chromify
+batch"; src — forgevtt.js, shell.js; one reversal + two re-pins).** The
+remaining Firefox-era engine claims in the ingest path and the CSS-var
+mirror were re-measured on the gate's real engine (Google Chrome
+158.0.8127.108 / V8), parity asserted before every cost row and every arm
+sized well above the page-clock grain (0.1ms on this floor). Artifact:
+`check/.tmp/chromium-ingest-reprice-probe.mjs` + `-report.json`,
+uncommitted per sweep convention (the dated Firefox numbers stay as
+date-stamped truth).
+
+- **Adopted — the manual charCode scanner is restored; the regex twin is
+  reversed on V8 evidence.** The T2 reopen probe had landed the single-exec
+  regex `parseTimingLine` on Gecko's measured 12-15% tripwire win. On V8
+  the direction inverts: over the hotpaths corpus mirror plus real
+  SRT/prose/VTT corpora, exact cue-output and offset parity on every
+  collection and a 22-case hostile column with 0 mismatches, the manual
+  scanner reads 4.94/6.97/2.49/8.68ms against the twin's
+  6.80/8.68/3.06/10.62 (dense/real/prose/VTT) — the twin pays 22-38% per
+  parse on the engine that now ships. `timecodeToSeconds`/`isDigitCode`/
+  `parseTimingLine` came back from `0e1e4a3^` with the `indexOf` pre-guard
+  kept as the admission gate; `TWIN_RE` and its capture-array/`Number()`
+  shape are gone (-1KB bundle).
+- **Re-pinned — `sortCues` packed-key sort.** Still the winner on V8:
+  15.76 vs the comparator's 31.96 ns/record at the 19k ingest scale (2.03×),
+  order parity exact including 13,819 equal-start ties. The docstring now
+  carries the V8 pair; the delegation probe's Gecko 8.4-vs-34 reading stays
+  as history.
+- **Re-pinned — `cssVarSyncer` same-value skip.** The engine's same-value
+  optimisation holds in direction on V8: ~267ns same-value write against a
+  ~200ns clean read on the 4200-node tree, while a changed custom property
+  walks the inheriting tree at ~241ns/node (~1.01ms) and a changed
+  class/attribute stays element-local at ~1.53µs. Guard shape untouched;
+  the docstring's numbers are now the V8 pair with the Firefox reading kept
+  as history.
+
+No counted census vocabulary moved (no new listener/observer/timer, no
+`Date.now()` read, no regex build site — the `RegExp.escape` build-site
+census is untouched by a literal-pattern removal). Battery receipt: three
+consecutive all-green full-battery runs (108.1/107.8/107.9s, 284 PASS,
+0 FAIL, 0 skipped).
