@@ -490,6 +490,40 @@ export async function run({ session, boot }) {
         (window.__pfEvents.includes("scrub-end") || window.__pfEvents.includes("scrub-release"));
     }), `events=${JSON.stringify(await session.eval(function main() { return window.__pfEvents; }))}`);
 
+  // Chromium gates PointerEvent.getCoalescedEvents behind a secure context
+  // (probed on 158: absent in plain-http realms while getPredictedEvents
+  // stays), so the sampling read admits the live event alone. Shadowing the
+  // interface member reproduces an insecure realm exactly: the unguarded call
+  // threw before every other move decision, stranding the stroke at the latch.
+  await recordGestureEvents(session);
+  await session.eval(function main() {
+    window.__pfCoalescedDesc = Object.getOwnPropertyDescriptor(PointerEvent.prototype, "getCoalescedEvents");
+    delete PointerEvent.prototype.getCoalescedEvents;
+    const v = document.querySelector("#check-video");
+    v.pause();
+    v.currentTime = 6;
+  });
+  await raw.actions({ async: true })
+    .move({ origin: "viewport", x: Math.round(center.x), y: Math.round(center.y) })
+    .press()
+    .move({ origin: "viewport", x: Math.round(center.x) + 60, y: Math.round(center.y) })
+    .move({ origin: "viewport", x: Math.round(center.x) + 140, y: Math.round(center.y) })
+    .release()
+    .pause(120)
+    .perform();
+  await sleep(400);
+  const secureContextAdmission = await session.eval(function main() {
+    const out = { events: window.__pfEvents, methodRead: typeof PointerEvent.prototype.getCoalescedEvents };
+    Object.defineProperty(PointerEvent.prototype, "getCoalescedEvents", window.__pfCoalescedDesc);
+    delete window.__pfCoalescedDesc;
+    return out;
+  });
+  status(rows, "a realm without getCoalescedEvents keeps the scrub stream live",
+    secureContextAdmission.methodRead === "undefined" &&
+      secureContextAdmission.events.includes("scrub") &&
+      secureContextAdmission.events.includes("scrub-end"),
+    `events=${JSON.stringify(secureContextAdmission.events)} member=${secureContextAdmission.methodRead}`);
+
   // Pointer-universality proof, real TOUCH: the mouse drag row above and this
   // row feed the SAME recognizer letters through two faces of the one W3C
   // input plane (the W3C touch pointer type arrives as pointer events with

@@ -466,8 +466,9 @@ class ScrubSession {
     // velocity in real time and scales with content length.
     //
     // The configured exponent is 1.5, for which x**1.5 == x*sqrt(x); the
-    // sqrt form measures ~1.6x faster than the generic pow (4.12 vs 6.60
-    // ns/op). The two disagree by 1 ULP on roughly a quarter of inputs -
+    // sqrt form measures ~7.5x faster than the generic pow on the Chromium
+    // 158 floor (0.74 vs 5.56 ns/op, V8 - SQRTSD against the engine's pow
+    // call). The two disagree by 1 ULP on roughly a quarter of inputs -
     // orders of magnitude below the pixel/seek resolution t feeds - so the
     // fast path is gated on the exact exponent and any other config value
     // falls through to pow untouched.

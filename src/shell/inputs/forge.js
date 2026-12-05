@@ -288,14 +288,22 @@ class ScrubStroke {
   advance(event) {
     let totalStep = 0;
     let totalStepY = 0;
-    // getCoalescedEvents (Chromium 58) and getPredictedEvents (Chromium
-    // 92) are floor-guaranteed, and even constructed/synthetic
-    // PointerEvents carry the interface methods returning empty lists - so
-    // the old API-absent arms were unreachable; an empty list lands in the
-    // same loop below. (Chromium 158's about:blank reduced interface hides
-    // getCoalescedEvents while keeping getPredictedEvents, so the arms stay
-    // unconditional - only a synthetic about:blank probe ever sees the
-    // gap.)
+    // getPredictedEvents (Chromium 92) is floor-guaranteed, and even
+    // constructed/synthetic PointerEvents carry the interface method
+    // returning an empty list - so an API-absent arm there would be
+    // unreachable; an empty list lands in the same gate below.
+    //
+    // getCoalescedEvents is NOT context-free on the Chromium 158 floor: the
+    // interface member is [SecureContext]-gated (probed on 158 - absent in
+    // about:blank, data: and plain-http realms, where a constructed
+    // PointerEvent reads the method `undefined` and a REAL driver stroke
+    // throws `TypeError` at every call, while getPredictedEvents stays a
+    // function lazily returning none). Unconditional, that throw would run
+    // before every other decision in the move handler, so a plain-http page
+    // or an insecure iframe embed would lose scrub, swipe, pinch AND the
+    // hold-cancel distance read. In such a realm there are no coalesced
+    // samples: the loop's own live-event pass below is the single sample.
+    // The guard is one interpreter read at move cadence.
     //
     // Stream floor: pointerrawupdate is also live on the Chromium 158 floor
     // and was probed over real driver strokes - 1:1 with pointermove, no
@@ -303,7 +311,9 @@ class ScrubStroke {
     // subscription would feed the wash identical counts, while the committed
     // seek stays pinned to the rAF display cadence downstream (ScrubSession),
     // so the pointermove stream IS the sampling contract here.
-    const samples = event.getCoalescedEvents();
+    const samples = typeof event.getCoalescedEvents === "function"
+      ? event.getCoalescedEvents()
+      : [];
     // Coalesced samples then the live event, without materializing a combined
     // array: high-rate pointer streams land here every move, so a
     // [[...samples, event]] spread per frame would allocate needlessly.
@@ -716,7 +726,7 @@ class KeyHoldSession {
  * One AbortSignal owns the entire listener
  * lifetime (destroy() === scope.abort()), all pointer listeners are passive,
  * scrub sampling consumes getCoalescedEvents(), and fullscreen truth is the
- * single shared `fs` gate (shadow.js), built on the native fullscreen event.
+ * single shared `fs` gate (dom.js), built on the native fullscreen event.
  */
 export class InputForge {
   #video;
@@ -1126,8 +1136,10 @@ export class InputForge {
     if (!captureFirstTwo(this.#pointers, firstTwoPointers)) {
       return;
     }
-    // sqrt(dx*dx+dy*dy) over hypot: measured ~1.25x faster and the two
-    // agree to ~2e-16 relative, far below pinch's pixel resolution.
+    // sqrt(dx*dx+dy*dy) over hypot: ~13.8x faster on the Chromium 158 floor
+    // (0.55 vs 7.56 ns/op, V8 - hypot's general-path JS loop against the
+    // native sqrt) and the two agree to ~3e-16 relative, far below pinch's
+    // pixel resolution.
     const dx = firstTwoPointers.x1 - firstTwoPointers.x0;
     const dy = firstTwoPointers.y1 - firstTwoPointers.y0;
     this.#pinchStartDistance = Math.sqrt(dx * dx + dy * dy);
