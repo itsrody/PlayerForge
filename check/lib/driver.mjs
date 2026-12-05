@@ -216,11 +216,11 @@ export class BrowserSession {
 
     const { Builder } = await import("selenium-webdriver");
     const chromeMod = await import("selenium-webdriver/chrome.js");
-    // Headless is the honest Chromium posture: unlike Firefox on this macOS
-    // build, no Background Task Management kill applies, so the gate keeps
-    // the machine quiet. The window-size argument sets the viewport that the
-    // layout/deferral rows read; autoplay is forced because the fixture
-    // videos are driven without a preceding user gesture.
+    // Headless is the honest Chromium posture: no Background Task Management
+    // kill applies, so the gate keeps the machine quiet. The window-size
+    // argument sets the viewport that the layout/deferral rows read; autoplay
+    // is forced because the fixture videos are driven without a preceding
+    // user gesture.
     const options = new chromeMod.Options()
       .setChromeBinaryPath(browserBinary)
       .setAcceptInsecureCerts(true)

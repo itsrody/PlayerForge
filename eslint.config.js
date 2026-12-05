@@ -7,7 +7,7 @@ export default [
       ecmaVersion: 2025,
       sourceType: "module",
       globals: {
-        // Tampermonkey API
+        // Userscript-manager API (GM_*; Violentmonkey is the shipping floor)
         GM_getValue: "readonly",
         GM_setValue: "readonly",
         GM_addValueChangeListener: "readonly",
@@ -127,9 +127,7 @@ export default [
         PerformanceObserver: "readonly",
         MessageChannel: "readonly",
         MessagePort: "readonly",
-        Worker: "readonly",
         self: "readonly",
-        __VTT_WORKER_SOURCE__: "readonly",
         GM_getResourceText: "readonly"
       }
     },

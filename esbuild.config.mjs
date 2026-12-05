@@ -119,9 +119,10 @@ const banner = `// ==UserScript==
  * would merge two tokens into one — " and (" into the function token and(...),
  * ":is(" into a compound-pseudo colon+function — and stripping the run between
  * ")" and the calc infix ("+" or "-") cuts the whitespace the calc-sum grammar
- * requires on both sides of the operator. Both classes are probed-on-the-floor
- * facts: Firefox silently rewrites `)and(` to `@media not all` (a media row
- * that never applies), so the run is re-emitted as one space wherever either
+ * requires on both sides of the operator. Both classes are grammar-invalid on
+ * every engine — a glued media prelude is an unknown row (measured on Firefox
+ * as a silent `@media not all` rewrite) and a glued calc infix dies at
+ * substitution time — so the run is re-emitted as one space wherever either
  * class exists. Whitespace that merely separates two otherwise-unmergeable
  * tokens — calc("100% - 24px") arithmetic, descendant selectors — is left
  * collapsed to a single space, so collapsing can never merge tokens into a
@@ -142,9 +143,10 @@ function minifyCss(css) {
     return runMerges && hadRun && /[A-Za-z0-9_%.@#-]/.test(before) ? " " + delim : delim;
   });
   // Pass 2: whitespace after ")". Preserved for the two grammar classes that
-  // require the separator: the media-query keyword ("and", "not" — the MQ
-  // prelude silently rewrites a row parsed without this whitespace to
-  // `@media not all`), and calc's +/- infix, which must be surrounded by
+  // require the separator: the media-query keyword ("and", "not" — a row
+  // parsed without this whitespace is an unknown media row, measured on
+  // Firefox as a silent `@media not all` rewrite and invalid grammar on every
+  // engine), and calc's +/- infix, which must be surrounded by
   // whitespace on BOTH sides even after a closing paren (") + var").
   // A run before ")" is strippable ("%)" tokenizes as number+paren).
   const slim = delimSlim.replace(/\)\s*/g, (match, offset, text) => (

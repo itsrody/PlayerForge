@@ -731,9 +731,9 @@ export async function run({ session, boot }) {
   });
 
   // The state-preserving move: a host that reorders its player with
-  // Element.moveBefore (live on the 159 floor) must not strand the running
-  // shell - the queued removal record reads a video that is still connected,
-  // so the grace cancels before it can fire.
+  // Element.moveBefore (live on the Chromium 158 floor) must not strand the
+  // running shell - the queued removal record reads a video that is still
+  // connected, so the grace cancels before it can fire.
   const reorder = await session.evalAsync(function main(done) {
     const v = document.querySelector("#check-video-2");
     if (!v || !v.matches("[data-pf-shell]")) { done(null); return; }
