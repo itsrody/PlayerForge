@@ -111,10 +111,10 @@ positioned element at the static fallback. No live consumer.
 | Surface | Constraint |
 | --- | --- |
 | `text-box-trim: trim-both` + `text-box-edge: cap alphabetic` | section labels; height assertions use a zoom-immune ratio band |
-| `zoom` (inline `style.zoom`) | `ui.panelScale`; rects scale, computed radii/font-size stay authored px |
+| `zoom` (automatic `@container pf-stage` ladder: 1 → 1.15 at ≥1400 px → 1.3 at ≥2400 px) | panel + toast; rects scale, computed radii/font-size stay authored px; the panel's own density query reads the unzoomed layout box |
 | `text-wrap-style: balance` | cue text + panel hint; reflows line breaks only (line count/height unchanged) |
 | `scroll-snap-type: y proximity` + `scroll-snap-align: start` | History list; `proximity` keeps free scrolling; Firefox computed-form elision does not apply on Chromium |
-| `scrollbar-width: thin` + `scrollbar-color` | panel + history list |
+| `scrollbar-width` | panel: `none` (the R4 band is its scroll affordance); `.pf-history-list`: `thin` + `scrollbar-color` (no band, so its bar is the only affordance) |
 | `content-visibility: auto` + `contain-intrinsic-size: auto 56px` | history cards |
 | `color-mix()` | HUD ink/tokens; multi-color form is a 161 feature |
 | `overflow: clip auto` | order is x then y (verified by scrollability) |
@@ -124,7 +124,9 @@ positioned element at the static fallback. No live consumer.
 
 Measured on the gate engine (`check/.tmp/css-ledger-verify.mjs`), the set the
 Firefox-era ledger had recorded as **NOT SHIPPED** actually ships on 158:
-`corner-shape` (`squircle`/`inset` both parse), `interpolate-size:
+`corner-shape` (real keywords `round`/`squircle`/`scoop`/`bevel`/`notch`/`square`
+and `superellipse()` — **`inset` is not one**; `squircle` computes to
+`superellipse(2)`), `interpolate-size:
 allow-keywords`, `calc-size()`, and `text-wrap-style: pretty`. The tree's
 declines on them are therefore **product** decisions (opaque ink, fixed radii,
 deliberate typography), not availability verdicts, and their battery rows are

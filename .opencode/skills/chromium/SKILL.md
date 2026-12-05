@@ -1,6 +1,6 @@
 ---
 name: chromium
-description: Reference for the Chromium platform surfaces PlayerForge runs on — the Chromium 158 floor, Brave/Chromium release channels (desktop and Android) and milestone notes (157–161), MV3 userscript injection through chrome.userScripts and the Violentmonkey 2.50 manager contract (metadata block, matching, GM APIs), the media element/MediaSession surface, the CSS engine features the HUD rides, and the V8 operator/measurement facts the tree is built on. Use when touching src/ engine claims, when a platform capability question comes up (is this shipped on the floor? is it Chromium-only? is it desktop-only vs Android? does MV3 allow it?), when a manager behavior or GM API signature matters, when a probe/battery needs the right harness, or when re-pricing a recorded native-operator decision.
+description: Reference for the Chromium platform surfaces PlayerForge runs on — the Chromium 158 floor, Brave/Chromium release channels (desktop and Android) and milestone notes (157–161), MV3 userscript injection through chrome.userScripts and the Violentmonkey 2.50 manager contract (metadata block, matching, GM APIs), the media element/MediaSession surface, the CSS engine features the HUD rides, and the V8 operator/measurement facts the tree is built on. Use when touching src/ engine claims, when a platform capability question comes up (is this shipped on the floor? is it Chromium-only? is it desktop-only vs Android? does MV3 allow it?), when a manager behavior or GM API signature matters, when a probe/battery needs the right harness, when re-pricing a recorded native-operator decision, or when an immersive HUD redesign needs Liquid Glass / Material 3 Expressive vocabulary reconciled with the HUD design law.
 ---
 
 # Chromium, as this project rides it
@@ -32,7 +32,7 @@ Two laws bind everything in this skill:
 | Manager floor | Violentmonkey 2.50+ MV3, `runAt: 'document_start'`, `allFrames: true` |
 | Injection API | `chrome.userScripts.register` + `configureWorld({csp, messaging})` |
 | Bundle | `dist/playerforge.user.js` ~158 KB IIFE + `pfStyle` `@resource` |
-| Battery | 291 rows, ~108 s, `npm test` |
+| Battery | 295 rows, ~111 s, `npm test` |
 | Channel parity | Android and desktop share the milestone schedule; both are mid-159 rollout on 2026-12-05 |
 | Brave stable | `v1.100.62` = Chromium `158.0.8127.108` — the floor is the shipping desktop engine today |
 | Brave for Android | extensions are a **flag-gated phase 1**, not plain support |
@@ -77,6 +77,7 @@ Load only what the question needs; each file is self-contained.
 | `references/userscripts-mv3.md` | Injection, worlds, CSP, `chrome.userScripts`, MV3 background/offscreen/DNR, the VM metadata block + matching decision, the Chromium 160 `CustomEvent` injection watch, GM grant mapping and signatures |
 | `references/media-surface.md` | `HTMLMediaElement` writes, MediaSession bridge, rVFC, PiP, autoplay/policy errors, media pseudo-classes |
 | `references/css-engine.md` | Adopted sheets, `@scope`/`@property`/`@container`, view transitions, anchor positioning, HUD-law surfaces |
+| `references/design-languages.md` | Liquid Glass + Material 3 Expressive vocabulary for a HUD redesign: blur/translucency vs R1, dimming, tint, M3 durations/easings/springs (`linear()`), shape + `corner-shape`, state layers, emphasized type, floor-support table |
 | `references/js-and-v8.md` | The native-operator ledger on V8: what is a measured win, what is a recorded decline |
 | `references/probing.md` | Writing a floor probe, harness rules, measurement traps |
 | `scripts/chromium-status.mjs` | Print current channel versions + milestone release-note titles |
