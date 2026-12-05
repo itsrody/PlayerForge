@@ -5,9 +5,13 @@ Two layers are in play and they are not the same API: **Chrome's**
 2.50+). PlayerForge only ever sees the manager's contract: `@grant` names,
 `document-start`, every frame.
 
-Verified against
-`https://developer.chrome.com/docs/extensions/reference/api/userScripts`
-(2026-12-05) and Violentmonkey 2.50.0's released source.
+Verified 2026-12-05 against
+`https://developer.chrome.com/docs/extensions/reference/api/userScripts`,
+Violentmonkey's API pages (`/api/metadata-block/`, `/api/matching/`,
+`/api/gm/`), and Violentmonkey 2.50.0's released source. The manager half is a
+contract with the same floor discipline as the engine: VM 2.50 is what ships,
+so a directive or behavior newer than 2.50 is documented here but not assumed
+by `src`.
 
 ## `chrome.userScripts` (the platform)
 
@@ -66,6 +70,112 @@ register({ js: [injected-web.js, injected.js],
   `execute` gate), plus `alarms`, `declarativeNetRequestWithHostAccess`,
   `identity`, `offscreen`, `userScripts`, `webNavigation`.
 
+## The metadata block as VM 2.50 reads it
+
+`@name` + `@namespace` is the unique identity (`@namespace` falls back to `''`).
+Version notes are VM's own; a directive newer than 2.50 is recorded here because
+the docs lead the release, not assumed by `src`.
+
+| Directive | VM note | Contract |
+| --- | --- | --- |
+| `@name` | required, multilingual | unique within `@namespace`; same pair re-installs (replaces) |
+| `@namespace` | | identity half; defaults to `''` |
+| `@match` / `@exclude-match` | multiple | strict, recommended surface |
+| `@include` / `@exclude` | multiple | legacy; wildcard string or `/regex/` |
+| `@version` | | **no directive = no auto-update**; parts joined by `.`, numeric prefix |
+| `@description` / `@icon` | multilingual / — | list and editor display only |
+| `@homepageURL` / `@supportURL` | | link the list's home and question-mark icons |
+| `@run-at` | see below | when the script runs |
+| `@noframes` | flag, no value | top-level document only |
+| `@grant` | multiple | one entry per API; see below |
+| `@inject-into` | v2.10.0 | `page` / `content` / `auto` (default) |
+| `@require` | multiple | fetched at install, runs before the script; **local files refused** |
+| `@resource` | multiple | `name URL` pair, fetched at install; read by `GM_getResourceText`/`GM_getResourceURL` |
+| `@connect` | parsed only | **not a documented directive and not enforced by VM** — lands in `GM_info.script.connect` (below) |
+| `@downloadURL` | | documented update-fetch source; auto-added by "Install from URL" |
+| `@updateURL` | parsed only | lands in `GM_info.script.updateURL`; `@downloadURL` is what the docs name for updates |
+| `@unwrap` | v2.13.1 | inject as-is, no wrapper; **ignores `@grant`**, so no GM API |
+| `@tag` | v2.35.2 | surfaces in `GM_info.script.options.tags` |
+| `@top-level-await` | v2.19.2 | top-level `await`; **cannot combine with `@unwrap`** |
+
+Two vocabulary facts sit outside that table. The metadata page documents neither
+`@author` nor `@antifeature` nor `@license`, yet `GM_info.script`'s type carries
+`author?` and `antifeature?` — so PlayerForge's header keeps `@author` and
+`@license` as ordinary comment metadata and no `src` path reads either as a
+structured field. And `GM.mcp` (the agent bridge) is docs-listed since
+**2.50.1** — newer than the floor, so `src` never sees it.
+
+Comment tolerance: VM 2.12.0+ ignores spaces around the metadata comments, and
+2.26.1+ also ignores extraneous text around them (Tampermonkey/Firemonkey
+behavior) while still reporting a broken-syntax error at install/edit time. The
+docs nevertheless ask for exactly one space after `//` and no stray text,
+because other managers are stricter — so a header edit keeps the canonical
+shape (AGENTS.md §5.10: header updates are interventions).
+
+`@run-at` modes, exactly as the manager documents them:
+
+- `document-start` — as early as possible; `document.documentElement` is present
+  but `document.head` and/or `document.body` may not be. On VM's **ManifestV2**
+  path (not our Chromium MV3 floor) running before *other page scripts* also
+  needs default `page` injection, "Synchronous page mode" enabled, cookies not
+  explicitly blocked, non-incognito, and no page CSP blocking script elements.
+- `document-body` (v2.12.10) — after `document.body` appears, possibly with
+  child elements already inside because detection is an async one-time
+  MutationObserver.
+- `document-end` — **the default**; runs at `DOMContentLoaded`, synchronously.
+- `document-idle` — after `DOMContentLoaded`, asynchronously after yielding to
+  already-scheduled callbacks/rendering; for scripts that compile/run in more
+  than a couple of milliseconds.
+
+`@grant` semantics that decide the sandbox:
+
+- **No `@grant` at all** = sandboxed with minimum API only (`GM_info`,
+  `GM.info`, `unsafeWindow`) — but only since **VM 2.32.0**; before that it
+  behaved like `@grant none`.
+- **`@grant none`** disables the sandbox: page globals reachable directly, no
+  `unsafeWindow`, no GM API.
+- Each API must be named (`GM_getValue`, …). The promise namespace `GM.*`
+  (`GM.getValue`, …) ships since **VM 2.12.0**; the `// @grant GM.<fn>`
+  spelling is dated VM2.12.10 on the metadata page.
+- Extra privileges ride `@grant`: `window.close` (v2.6.2) lets `window.close()`
+  close the tab; `window.focus` (v2.12.10) lets `window.focus()` work without
+  prior interaction.
+
+`@inject-into`: `page` puts the script in the page realm (`unsafeWindow ===
+window`, page JS objects reachable); `content` puts it in the content-script
+realm (DOM reachable, page JS objects not); `auto` tries `page` and falls back
+to `content` when CSP blocks it. PlayerForge never sets it, so it rides the
+user's `auto`.
+
+## Matching: the exact decision
+
+Four rule types. `@match`/`@exclude-match` are the strict, recommended surface
+and use Chrome match-pattern grammar; **match patterns see scheme, host and path
+only — query string and hash are always ignored.** Since **VM 2.10.4** three
+extensions are accepted: scheme `http*` matches `http` or `https`; the host may
+carry `*` at any position (`www.google.*`); the host may end in `.tld` to match
+any top-level suffix.
+
+`@include`/`@exclude` are the legacy form: a plain string where each `*` matches
+any run of characters (no `*` = the whole URL must equal the string), or a
+`/regex/` when the value starts and ends with `/`; the host accepts `.tld` too.
+
+Decision order, verbatim:
+
+1. If any `@exclude-match` or `@exclude` matches → **no match**.
+2. Else if any `@match` is defined → match **only if** some `@match` matches.
+3. Else if any `@include` is defined → match only if some `@include` matches.
+4. Else (neither `@match` nor `@include`) → **assumed to match**.
+
+Our 24 `@exclude-match` patterns are portless, and VM's matcher treats a
+portless pattern as matching any port (AGENTS.md §1 sweep #7 addendum).
+
+**SPA soft navigation does not re-run the script.** Extensions inject only on
+hard navigation (a `Document`/`HTML` request), never on `history.pushState` /
+`replaceState` / hash changes; VM's answer is `vm-url` / a `navigation` event or
+a URL-diffing MutationObserver, not re-injection. PlayerForge's `page.js` does
+not route-follow (AGENTS.md §3), so this is a known blind spot, not a bug.
+
 ## GM API mapping the bundle relies on
 
 Eight grants, each with exactly one call-site family in `src`:
@@ -89,9 +199,50 @@ echoes in exactly one place.
 extension's offscreen document with DNR session rules (`DNR_ID_XHR = 2e6` base),
 and `timeout` still clamps in the injected layer
 (`Math.max(0, Math.min(0x7FFF_FFFF, opts.timeout)) || 0`) with `'timeout'` in the
-notify event list, so `ontimeout` propagates. `@connect *` is what makes a
-user-supplied subtitle URL work; `@connect subtitlecat` predates the umbrella and
-has no dedicated caller.
+notify event list, so `ontimeout` propagates.
+
+**`@connect` is not consent on VM.** It is not a documented metadata directive,
+and the request layer applies no host allowlist — the one host gate is the
+user's opt-in net blacklist, empty on a stock install (AGENTS.md §1 sweep #7).
+The header's `@connect *` is parsed into `GM_info.script.connect` and kept as
+the documented intent (and for managers that do gate, e.g. Tampermonkey), but
+it is not what makes the subtitle URL ingest work on VM: the relay would fetch
+any user-supplied host regardless. `@connect subtitlecat` predates the umbrella
+and has no dedicated caller.
+
+### Signature-level contract (`src` may rely on exactly this)
+
+- **Storage.** `GM_setValue(name, value)` takes only JSON-serializable values
+  (string / number / boolean / null / arrays / objects of these — no DOM nodes,
+  no cycles); `GM_getValue(name, defaultValue?)` is synchronous. The change
+  listener is `(name, oldValue, newValue, remote)`; `remote === false` is the
+  writer's own delivery. (Batch `GM_getValues`/`GM_setValues`/
+  `GM_deleteValues` exist since 2.19.1; `src` does not use them.)
+- **Menus.** `GM_registerMenuCommand(caption, onClick, options?)` returns the
+  command id (the caption since 2.12.5, the `id` since 2.15.9). `options` is
+  `{ id = caption, icon (2.31.1), title, autoClose = true }` since 2.15.9 (the
+  default id was a random string in 2.15.9–2.16.1);
+  re-registering with the same `id` **updates in place and returns truthy** —
+  exactly `kernel.js`'s caption flip (`#refreshDebug`). `onClick` receives the
+  activating event since 2.13.1. `GM_unregisterMenuCommand` takes the caption
+  (the default id).
+- **XHR.** **`synchronous` is not supported.** Special request headers are
+  exactly `Cookie`, `Host`, `Origin`, `Referer`, `User-Agent`. `timeout` exists
+  since 2.9.5, `anonymous` since 2.10.1; `responseType` is one of
+  `text`/`json`/`blob`/`arraybuffer`/`document`; the response object carries
+  `finalUrl` (post-redirect) and `responseXML` (2.13.4). The call returns
+  `{ abort() }`.
+- **Resources.** `GM_getResourceText(name)` is synchronous (the `pfStyle` warm);
+  `GM_getResourceURL(name, isBlobUrl = true)` returns a `blob:` (default) or
+  `data:` URL since 2.13.1 — `src` does not use it.
+- **`GM_info`.** `scriptHandler` is the literal `"Violentmonkey"`, `version` is
+  the manager version, and `script.version` is the installed script's version
+  (`entry.js`'s mirror). Also present: `uuid`, `injectInto`, `scriptMetaStr`,
+  `scriptWillUpdate`, `isIncognito` (2.15.4), `downloadMode` (2.45.2),
+  `platform` (an `{ arch, browserName, os, mobile? }` object read via extension
+  APIs, so unlike `navigator.userAgent` it cannot be overridden),
+  `userAgent`/`userAgentData` (2.20.2), and
+  `script.options.tags` (the `@tag` surface). `GM.info` is the alias.
 
 ## What this means for change work
 
