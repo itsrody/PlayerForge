@@ -59,8 +59,11 @@ class ShellStyle {
     // @resource text is byte-identical to the embedded sheet (same esbuild
     // minifier, same source), so skip the redundant replaceSync: re-parsing
     // 19 KB and restyling the document + every adopted shadow root right at
-    // first-video dimming buys nothing.
-    if (css && css !== SHELL_CSS && css.trim().length > 0) {
+    // first-video dimming buys nothing. The blank test rides `/\S/`, not
+    // `trim().length`: esbuild's CSS output ends in a newline, so trim()
+    // copies all 19 KB just to answer a boolean, while `\s` and trim cover
+    // the identical code-point set and the test short-circuits on character 0.
+    if (css && css !== SHELL_CSS && /\S/.test(css)) {
       try {
         // Replace in place: adopted sheets everywhere see the upgrade.
         this.#sheet.replaceSync(css);
@@ -289,7 +292,7 @@ export function mountShell(container) {
 /** Ensure the document's viewport meta includes viewport-fit=cover. */
 export function ensureViewportFitCover(doc = document) {
   const head = doc.head || doc.getElementsByTagName("head")[0] || doc.documentElement;
-  const meta = head.querySelector?.('meta[name="viewport"]');
+  const meta = head.querySelector('meta[name="viewport"]');
   if (meta) {
     const content = meta.getAttribute("content") || "";
     if (/viewport-fit\s*=/i.test(content)) {

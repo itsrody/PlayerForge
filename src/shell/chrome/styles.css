@@ -689,6 +689,15 @@
       overscroll-behavior: contain;
       scrollbar-width: thin;
       scrollbar-color: var(--pf-text-mid) transparent;
+      /* Classic-scrollbar platforms lay `thin` scrollbars out as real space,
+         so a Settings -> History flip can cross the max-height threshold and
+         shift every row by one gutter the instant the scrollbar materializes.
+         Reserve it always. Not `both-edges`: the content is left-aligned and
+         `margin: auto` centers the box, so a symmetric gutter would move every
+         left edge, while a single gutter only reads as right padding. The
+         macOS harness cannot witness this - overlay scrollbars make the gutter
+         zero by spec - so the claim rests on the platform split, not a row. */
+      scrollbar-gutter: stable;
 
       /* Ink sheet: opaque charcoal + hairline edge, nothing else - the
          same material as the toast, straight off --pf-sheet (the glass
