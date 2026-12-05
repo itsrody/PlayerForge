@@ -70,6 +70,10 @@ const TRACKPAD_COOLDOWN_MS = TUNING.gestures.trackpadCooldownMs;
 const SUPPRESS_WINDOW_MS = TUNING.gestures.suppressWindowMs;
 const DOUBLE_TAP_WINDOW_MS = TUNING.gestures.doubleTapWindowMs;
 const SCRUB_VELOCITY_TAU_S = TUNING.scrub.velocityFilterMs / 1000;
+/** Coalesced samples do not exist in a non-SecureContext realm (the guard in
+ *  ScrubStroke#advance explains why) - one shared frozen empty list serves
+ *  every move there instead of a fresh [] per event. Read-only by contract. */
+const EMPTY_SAMPLES = Object.freeze([]);
 
 /**
  * Cross-forge keyboard arbitration registry: which engine owns playback keys.
@@ -313,7 +317,7 @@ class ScrubStroke {
     // so the pointermove stream IS the sampling contract here.
     const samples = typeof event.getCoalescedEvents === "function"
       ? event.getCoalescedEvents()
-      : [];
+      : EMPTY_SAMPLES;
     // Coalesced samples then the live event, without materializing a combined
     // array: high-rate pointer streams land here every move, so a
     // [[...samples, event]] spread per frame would allocate needlessly.
@@ -1040,9 +1044,11 @@ export class InputForge {
     this.#scope.dispose();
   }
 
-  /** Suppress the click/dblclick that follows an interactive gesture. */
-  #suppressNextActivations() {
-    this.#suppressClickUntil = performance.now() + SUPPRESS_WINDOW_MS;
+  /** Suppress the click/dblclick that follows an interactive gesture. The
+   *  optional stamp lets a caller that already read the clock this dispatch
+   *  hand it in rather than pay a second read (the wheel cooldown does). */
+  #suppressNextActivations(now = performance.now()) {
+    this.#suppressClickUntil = now + SUPPRESS_WINDOW_MS;
   }
 
   #hitTestVideo(pointerEvent) {
@@ -1604,7 +1610,10 @@ export class InputForge {
    *  Past the shape list, the affordance-cursor clause and the box gate
    *  decide role-less chrome (the clause docstring holds the reasoning). */
   #sdkTargetInteractive(event) {
-    const head = event.composedPath ? event.composedPath()[0] : event.target;
+    // composedPath is on every Event on this floor and returns the dispatch
+    // path (the head is the shadow-including innermost target), so the
+    // former target fallback was unreachable by construction.
+    const head = event.composedPath()[0];
     if (typeof head?.closest !== "function") {
       return false;
     }
@@ -1689,9 +1698,12 @@ export class InputForge {
     if (fs && event.ctrlKey && allowsIntent("pinch")) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (performance.now() >= this.#trackpadPinchCooldownUntil) {
-        this.#trackpadPinchCooldownUntil = performance.now() + TRACKPAD_COOLDOWN_MS;
-        this.#suppressNextActivations();
+      // One clock read for the whole dispatch: the cooldown compare, the
+      // cooldown write, and the activation-suppress arming all share it.
+      const now = performance.now();
+      if (now >= this.#trackpadPinchCooldownUntil) {
+        this.#trackpadPinchCooldownUntil = now + TRACKPAD_COOLDOWN_MS;
+        this.#suppressNextActivations(now);
         pinchDetail.zone = "screen";
         pinchDetail.method = "trackpad";
         pinchDetail.direction = event.deltaY < 0 ? "out" : "in";
@@ -1705,7 +1717,7 @@ export class InputForge {
     // inside the shell (panel scrollers, SDK hover handlers) behave normally -
     // wheel over the panel itself is left scrollable.
     if (fs && !event.ctrlKey) {
-      const path = event.composedPath?.() || [];
+      const path = event.composedPath();
       // Indexed scan over an arrow + Array.prototype.some: the predicate would
       // allocate a closure and call back per node on every fullscreen wheel
       // event, which the inline loop avoids.
