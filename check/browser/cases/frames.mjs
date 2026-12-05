@@ -173,6 +173,33 @@ export async function run({ session, baseUrl, crossBaseUrl, bundle, boot, header
       !!entry,
       entry ? `path=${entry.path} domain=${entry.domain} (bridged from ${crossBaseUrl})` : `no bridged entry`
     );
+    // The shipped skip probe's top-host leg (entry.js) rides
+    // `location.ancestorOrigins`, the engine's precomputed ancestry: the
+    // frame must name the TOP document's host with no throwing Location
+    // read. Pinned as the engine premise it is - the frame's own host
+    // differs from the top's, the ancestry's last entry parses to the real
+    // top host, and the retired `window.top.location` read really throws in
+    // this shape, so the row cannot pass vacuously.
+    const skipLeg = await session.evalInFrame([0], function main(expectedTopHost) {
+      const ancestors = location.ancestorOrigins;
+      const topHost = ancestors.length ? URL.parse(ancestors[ancestors.length - 1])?.hostname ?? "" : "";
+      let legacyRead = "";
+      let legacyThrows = false;
+      try {
+        legacyRead = window.top.location.hostname;
+      } catch {
+        legacyThrows = true;
+      }
+      return { ownHost: location.hostname, topHost, expectedTopHost, legacyRead, legacyThrows };
+    }, new URL(baseUrl).hostname);
+    askRows(
+      "cross-origin iframe: the skip probe's top-host leg reads the top without a throw",
+      skipLeg.ownHost !== skipLeg.topHost &&
+        skipLeg.topHost === skipLeg.expectedTopHost &&
+        skipLeg.legacyThrows &&
+        skipLeg.legacyRead === "",
+      `own=${skipLeg.ownHost} top=${skipLeg.topHost} expected=${skipLeg.expectedTopHost} legacyThrows=${skipLeg.legacyThrows}`
+    );
   } catch (err) {
     latencies.cross = null;
     await failRow("cross-origin iframe scenario failed", err);

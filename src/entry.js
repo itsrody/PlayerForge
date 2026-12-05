@@ -69,29 +69,46 @@ function isAdHost(hostname) {
 }
 
 function shouldSkipUrl() {
-  try {
-    const href = location.href;
-    if (href === "about:blank" || href.startsWith("data:")) {
+  const href = location.href;
+  if (href === "about:blank" || href.startsWith("data:")) {
+    return true;
+  }
+  // `location.hostname` is the document URL's serialized host, already
+  // lowercased and punycoded - the same value `new URL(href).hostname`
+  // returned, read as one native property instead of a parse. The
+  // about:blank/data: gate above stays because those documents have an
+  // EMPTY hostname, which no ad table can claim.
+  if (isAdHost(location.hostname)) {
+    return true;
+  }
+  // The TOP document's host is the other half of the ban: an ad/captcha top
+  // embeds its players cross-origin, and the frame must not boot under it.
+  // `window.top.location` cannot answer that read - a cross-origin top
+  // exposes the Location object but throws `SecurityError` on every member,
+  // so a try/catch there failed open in exactly the shape the ban exists for
+  // (floor-probed on Chromium 158: ~2.3us/read at 64k interleaved, and the
+  // catch was the skip probe's only throw source). `ancestorOrigins` is the
+  // engine's own precomputed ancestry - Chromium's DOMStringList on
+  // Location, nearest-first with the TOP entry last - so the leg is one
+  // native property read with no throw surface: ~0.45us in that same probe,
+  // populated already at document-start (inline parser-start script, all
+  // frame shapes byte-equal to the late read), and still naming the real
+  // parent origin for an opaquely sandboxed (`sandbox="allow-scripts"`)
+  // frame whose `self.origin` reads "null". Artifacts:
+  // check/.tmp/entry-native-probe.mjs, entry-anchor-docstart.mjs,
+  // entry-anchor-opaque.mjs (+ the sandbox-effectiveness control).
+  // TOP only, not any ancestor: the skip is about whose page this is, and a
+  // mid-frame's host is already answered by its own realm's own-host leg.
+  // `URL.parse` is the null-returning one-call parse; an opaque "null" or
+  // empty entry extracts `""`, which no ad host spells, so that leg
+  // abstains instead of refusing.
+  const ancestors = location.ancestorOrigins;
+  if (ancestors.length) {
+    const topHost = URL.parse(ancestors[ancestors.length - 1])?.hostname ?? "";
+    if (isAdHost(topHost)) {
       return true;
     }
-    // `location.hostname` is the document URL's serialized host, already
-    // lowercased and punycoded - the same value `new URL(href).hostname`
-    // returned, read as one native property instead of a parse. The
-    // about:blank/data: gate above stays because those documents have an
-    // EMPTY hostname, which no ad table can claim.
-    if (isAdHost(location.hostname)) {
-      return true;
-    }
-    if (window.top !== window && window.top?.location?.hostname) {
-      if (isAdHost(window.top.location.hostname)) {
-        return true;
-      }
-    }
-  } catch {}
-  // The belt IS the contract: a cross-origin top-location read throws (the
-  // Location object is exposed, its members are not), and an unreadable top
-  // means not our skip decision - the probe stays open rather than refusing a
-  // player whose address we could not name.
+  }
   return false;
 }
 

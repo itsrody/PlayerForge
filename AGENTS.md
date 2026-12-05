@@ -211,7 +211,14 @@ match-all lets sitewide, while `entry.js`'s runtime skip
 (`AD_HOST_SUFFIXES`/`AD_HOST_PREFIXES` + the about:blank/data: gate) does the
 hostname-anchored work the header cannot — rejecting ad/captcha *frames* of
 sites the header allows, whose hostnames may appear only in a path or query
-of a legitimate video page.
+of a legitimate video page. The skip reads two hosts: the document's own
+(`location.hostname`) and the TOP document's, the second through
+`location.ancestorOrigins`' last entry (the engine's precomputed ancestry,
+nearest-first) rather than a `window.top.location` read — that read throws
+`SecurityError` cross-origin, which is exactly the shape an ad-hosted tab
+embedding a player produces, so the old belt failed open there; the ancestry
+leg is throw-free, document-start-populated, and still names the real parent
+for an opaquely sandboxed frame (the Chromium floor probe record is in §4).
 
 **Sweep #5 record (exclusion-vs-registry non-overlap, audit-clean).** The two
 ban surfaces were cross-checked against the 15-record `SDK_REGISTRY` per
@@ -1411,7 +1418,7 @@ iframes, same-origin and cross-origin:
   WeakMap template cache with cloneNode derivation — the string path
   (toast markup) and the element path (panel buttons) hit the same
   cache; `DOMParser`-not-innerHTML is the strict-CSP/Trusted-Types belt
-  (the census's 7th bare catch includes this file's) with
+  (one of the census's bare catches) with
   `importNode` keeping the parsed node in the requesting realm;
   `flashElement` is the WAAPI restart grammar (cancel finished
   background animations + scan running ones for `backgroundColor`, the
@@ -3857,7 +3864,8 @@ stop at the first failure:
    why-docstring: a red row is answered by updating the gate's expect **and**
    the AGENTS.md census in the same commit, with the change's why — never by
    bumping the number alone. The error-path A→Z sweep classified every
-   throw/catch under comment-stripped src (5 throws, 34 catches) into
+   throw/catch under comment-stripped src (5 throws, 34 catches; 33 since
+   the entry skip probe went throw-free) into
    eight named classes, each with its why: **throw-through** (media's
    PiP rethrow non-benign after the AbortError/NotAllowedError filter —
    its one caller presents the failure; media.play's non-benign arm moved
@@ -3867,8 +3875,9 @@ stop at the first failure:
    forge's two pointer-lift races — teardown must complete, not report),
    the **Scope isolation site** (`#runDisposer`: catch-log-never-rethrow,
    the only machine given that verb), **witness-absence fallbacks**
-   (shouldSkipUrl's belt-owns-the-contract, discovery's rect
-   try/returns, page.js's cross-origin contentDocument subtree-end),
+   (discovery's rect try/returns, page.js's cross-origin contentDocument
+   subtree-end — the skip probe's old belt-owns-the-contract left this
+   class when its unwitnessable top read became a plain return),
    **port-lifecycle races** (the bridge's five postMessage/port sites —
    re-establish the pipe, not an error path), **log-then-continue
    persistence** (resume/store persist, inject's monotonic resource
@@ -5522,3 +5531,77 @@ regex rather than building one). Declines kept, not re-litigated: the
 removal, `noindex` (parity false), and the sync-path `scan`/`norm` arms.
 Battery receipt: three consecutive all-green full-battery runs (290 rows, 0
 skipped; 108.7/109.2/107.6s).
+
+**The entry-plane native audit (Dec 5 2026, user direction "review entry.js
+with the kernel context for Chromium-native improvements"; src — entry.js,
+check — frames case + census, one adoption + one added row).** `src/entry.js`
+was read front-to-back against the measured Chromium 158 floor with a
+probe-first rule: no candidate adopted or declined on reasoning alone. The
+candidate inventory triaged to nothing first, each on its recorded shape —
+`AD_HOST_RE` is already the adopted `RegExp.escape` alternation (D2), the
+`about:blank`/`data:` gate is deliberately exact (`about:srcdoc` must NOT
+skip), `location.hash.includes(DEBUG_HASH_TAG)` is one property read, the
+coarse-pointer query is one `matchMedia`, the first-run chain's inner
+`getConfigValue` is short-circuited by `?:` on the modern-install path and
+`deleteField` no-ops without persisting when absent (so the chain is one
+root-doc spread + two cache reads per boot, no echo storm), and the hint
+trio's `AbortSignal.timeout`/`AbortSignal.any` + signal-less `pagehide`
+listener are the recorded feature-timer and page-lifetime shapes.
+
+The adoption is the **skip probe's top-host leg**, and it closes a real
+fail-open. `shouldSkipUrl()` read the TOP document's host through
+`window.top.location.hostname` inside a `try/catch`. A cross-origin top
+exposes the `Location` object but throws `SecurityError` on every member —
+which is exactly the topology an ad/captcha top produces when it embeds its
+players cross-origin — so the belt swallowed the throw and the frame booted
+under an ad host. The document's OWN host leg already worked in a
+cross-origin frame; the gap was precisely the top. The replacement is
+`location.ancestorOrigins`: the engine's precomputed ancestry (a
+`DOMStringList` on `Location`, nearest-first with the TOP entry last), so
+the leg is one native property read with no throw surface. **Measured, five
+probes under `check/.tmp/` (uncommitted per sweep convention):
+`entry-native-probe.mjs` (shape/ordering/parity/cost),
+`entry-anchor-docstart.mjs` (document-start read via an inline
+parser-start `<script>`), `entry-anchor-opaque.mjs` + `entry-anchor-sandboxctl.mjs`
+(the opaque-origin pair).** Shape: present in all five frame shapes (top
+empty, same-origin/cross-origin child, cross-origin mid, nested deep all
+populated, last entry = top). The retired arm threw in both cross-origin
+shapes while the new arm named the true top host; same-origin and top-frame
+shapes agree byte-for-byte. Document-start parity is exact on every
+reachable shape (the ancestry is populated before the bundle evaluates —
+all reads byte-equal to a late read), and a `sandbox="allow-scripts"` frame
+whose `self.origin` reads `"null"` still names the real parent origin (the
+sandbox-effectiveness control proves the frame is genuinely opaque).
+Extraction: raw origin strings never match the tables (`https://host:port`),
+`URL.parse(origin)?.hostname` is load-bearing — it strips scheme/port,
+punycodes IDN, keeps `[::1]`, and an opaque `"null"`/empty entry extracts
+`""` (no ad host spells it, so the leg abstains rather than refuses). Cost
+(64k interleaved, warm): the retired throw+catch arm ~2.3µs/read against the
+ancestry arm ~0.45µs in the cross-origin shape (the same shape the ban
+exists for); a same-origin readable top makes the old arm cheaper (~0.19µs
+vs ~0.40µs), an absolute difference invisible at one call per frame eval.
+Semantics pinned TOP-only, not any-ancestor: the skip is about whose page
+this is, and a mid-frame's host is already answered by its own realm's
+own-host leg; the empty-list top frame skips the leg.
+
+The adoption makes `shouldSkipUrl()` throw-free, so the census's
+**`catch {}` count moves 8 → 7** — a deliberate reasoning commit, not a
+bump: `check/stages/census.mjs`'s `bare catch blocks` row takes the new
+expect and rewrites its why (the entry skip probe leaves the belt because
+its only throw source was the cross-origin `window.top.location` read, so
+the skip abstains by a plain return instead of by an empty catch), and
+AGENTS.md follows in the same commit — §1's runtime-skip sentence now names
+the two hosts and the ancestry read, §3's ui.js bullet drops its stale
+ordinal ("the census's 7th bare catch" → "one of the census's bare
+catches"; the walk order had already made the ordinal wrong), and §7's
+error-path paragraph records 33 catches and moves `shouldSkipUrl` out of the
+witness-absence class. The battery gains one row: `frames.mjs` pins the
+engine premise the adoption rides inside the real cross-origin scenario —
+the frame's own host differs from the top's, `location.ancestorOrigins`'
+last entry parses to the real top host, and the retired
+`window.top.location` read really throws in that shape with an empty
+readback, so the row cannot pass vacuously (`own=localhost top=127.0.0.1
+expected=127.0.0.1 legacyThrows=true`). No listener/observer/timer,
+`Date.now()` read, or `RegExp.escape` build site moved. Battery receipt:
+three consecutive all-green full-battery runs (291 rows, 0 skipped;
+108.3/110.3/108.0s).
