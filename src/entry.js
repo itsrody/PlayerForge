@@ -1,10 +1,8 @@
-import { Kernel } from "./kernel/kernel.js";
+import { Kernel, installMenuCommands, installFrameDiagnostics } from "./kernel/kernel.js";
 import { DEBUG_HASH_TAG } from "./kernel/contract.js";
 import { Shell } from "./shell/shell.js";
-import { installMenuCommands, installFrameDiagnostics } from "./kernel/kernel.js";
 import { installContextBridge, requestFullscreenProvision } from "./shared/page.js";
-import { installVideoProbe } from "./kernel/discovery.js";
-import { MIN_VIDEO_WIDTH, MIN_VIDEO_HEIGHT } from "./kernel/discovery.js";
+import { installVideoProbe, MIN_VIDEO_WIDTH, MIN_VIDEO_HEIGHT } from "./kernel/discovery.js";
 import { logger } from "./shared/runtime.js";
 import { getConfigValue, setConfigValue, deleteConfigField } from "./shared/store.js";
 import { initFullscreenGate } from "./shared/dom.js";
@@ -54,8 +52,9 @@ const AD_HOST_PREFIXES = ["adservice.google."];
  * host-shape column), while the hand-escape is measure-untotal on
  * future table writes — a metachar entry silently drops under its
  * grammar reinterpretation and a `{2}`-shaped one throws a SyntaxError
- * at this construction, killing the realm's boot. Hostnames from
- * `new URL().hostname` are spec-lowercase, so no flag.
+ * at this construction, killing the realm's boot. `location.hostname` is
+ * the URL record's serialized host - already lowercased and punycoded -
+ * so no flag.
  */
 const AD_HOST_RE = new RegExp(
   "(?:^|\\.)(" +
@@ -75,19 +74,24 @@ function shouldSkipUrl() {
     if (href === "about:blank" || href.startsWith("data:")) {
       return true;
     }
-    if (isAdHost(new URL(href).hostname)) {
+    // `location.hostname` is the document URL's serialized host, already
+    // lowercased and punycoded - the same value `new URL(href).hostname`
+    // returned, read as one native property instead of a parse. The
+    // about:blank/data: gate above stays because those documents have an
+    // EMPTY hostname, which no ad table can claim.
+    if (isAdHost(location.hostname)) {
       return true;
     }
-    if (window.top !== window && window.top?.location?.href) {
-      if (isAdHost(new URL(window.top.location.href).hostname)) {
+    if (window.top !== window && window.top?.location?.hostname) {
+      if (isAdHost(window.top.location.hostname)) {
         return true;
       }
     }
   } catch {}
-  // The belt IS the contract: a malformed href or a cross-origin
-  // top-location read is an unreadable URL, and unreadable means not our
-  // skip decision - the probe stays open rather than refusing a player
-  // whose address we could not name.
+  // The belt IS the contract: a cross-origin top-location read throws (the
+  // Location object is exposed, its members are not), and an unreadable top
+  // means not our skip decision - the probe stays open rather than refusing a
+  // player whose address we could not name.
   return false;
 }
 
@@ -151,10 +155,20 @@ function bootstrap() {
     // "meta" subtree of the configs doc. Installs from before that move carry
     // it as a flat "pf:first-run" field (the previous name) or a bare
     // "firstRun" field (the oldest) - absorb either once, then sweep it.
-    const seenBefore = getConfigValue(
-      "meta.firstRun",
-      getConfigValue("pf:first-run", getConfigValue("firstRun", undefined) !== false)
-    );
+    // Absorb means PROMOTE before the sweep: the legacy field is the only
+    // record of a pre-"meta" install having dismissed the hint, so deleting it
+    // un-promoted would let the next boot re-derive the default (unseen) and
+    // show the welcome a second time. Only the legacy `false` pays a write -
+    // a fresh install keeps its zero-write boot and the hint path persists the
+    // resolved state below.
+    const storedFirstRun = getConfigValue("meta.firstRun", undefined);
+    const seenBefore =
+      storedFirstRun === undefined
+        ? getConfigValue("pf:first-run", getConfigValue("firstRun", undefined) !== false)
+        : storedFirstRun;
+    if (storedFirstRun === undefined && !seenBefore) {
+      setConfigValue("meta.firstRun", false);
+    }
     let welcomePending = seenBefore;
     deleteConfigField("pf:first-run");
     deleteConfigField("firstRun");
@@ -177,14 +191,15 @@ function bootstrap() {
       // visitor's first interaction are its sources, so either one detaches
       // all three capture listeners - no clearTimeout plus manual
       // removeEventListener bookkeeping. Aborting the composed signal does
-      // not cancel the cap's timer, so the flag is what keeps a dismissed
-      // hint from toasting when the cap later elapses.
+      // not cancel the cap's timer, so the cap listener still fires after a
+      // dismissal and reads the dismiss signal itself for the verdict: the
+      // native `aborted` flag IS the who-won record, so no second mutable one
+      // is minted beside it.
       const hintCap = AbortSignal.timeout(1200);
       const hintDismiss = new AbortController();
       const hintSignal = AbortSignal.any([hintDismiss.signal, hintCap]);
-      let hintCancelled = false;
       hintCap.addEventListener("abort", () => {
-        if (hintCancelled) {
+        if (hintDismiss.signal.aborted) {
           return;
         }
         if (shell && shell.container?.isConnected && !shell.panel?.isOpen) {
@@ -196,10 +211,7 @@ function bootstrap() {
           );
         }
       }, { once: true });
-      const cancelHint = () => {
-        hintCancelled = true;
-        hintDismiss.abort();
-      };
+      const cancelHint = () => hintDismiss.abort();
       document.addEventListener("pointerdown", cancelHint, { capture: true, once: true, signal: hintSignal });
       document.addEventListener("keydown", cancelHint, { capture: true, once: true, signal: hintSignal });
       document.addEventListener("wheel", cancelHint, { capture: true, passive: true, once: true, signal: hintSignal });
