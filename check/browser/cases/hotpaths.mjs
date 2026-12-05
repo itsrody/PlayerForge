@@ -84,9 +84,15 @@ export async function run({ session }) {
       }
       out.emit0x100k = performance.now() - t0;
 
-      // ---- The ingest arm's shape at over-512KiB scale: one full parse of
-      // a ~1.1MB SRT (the over-threshold shape the subtitles case proves
-      // lands its cue) and one again - the reparse the sync steppers ride.
+      // ---- The ingest chain's live shape at over-512KiB scale: the exact
+      // pair subtitles.js runs on a real load - `srtToVtt` then the
+      // cooperative `parseSubtitlesAsync` - over a ~1.1MB SRT (the
+      // over-threshold shape the subtitles case proves lands its cue), then
+      // one offset reparse (the restore path's per-entry subOffset ingest).
+      // Timing the live chain, not a bare parser call, is what keeps this
+      // row a tripwire for the code the product ships: the converters own
+      // normalization now, so a second normalize appearing inside the async
+      // parse would show up here as chain cost.
       // Distinct sequential timecodes, ~10k cues.
       let text = "";
       let i = 1;
@@ -104,12 +110,17 @@ export async function run({ session }) {
       out.cueCount = i - 1;
       out.bytes = text.length;
       t0 = performance.now();
-      const c1 = forgevtt.parseSubtitles(text);
-      out.parseMs = performance.now() - t0;
+      const vtt = forgevtt.srtToVtt(text);
+      out.convertMs = performance.now() - t0;
       t0 = performance.now();
-      const c2 = forgevtt.parseSubtitles(text, 500);
+      const c1 = await forgevtt.parseSubtitlesAsync(vtt, 0);
+      out.parseMs = performance.now() - t0;
+      out.chainMs = out.convertMs + out.parseMs;
+      t0 = performance.now();
+      const c2 = await forgevtt.parseSubtitlesAsync(vtt, 500);
       out.reparseMs = performance.now() - t0;
-      out.parsed = c1.length === c2.length && c1.length > 0;
+      out.parsed = c1.length === c2.length && c1.length > 0
+        && c1.length === out.cueCount;
 
       // ---- The formatters' warm cost (timeupdate cadence ~ 4Hz per HUD
       // element; 250k calls = ~17 hours of 4Hz updates on ONE formatter).
@@ -627,13 +638,13 @@ export async function run({ session }) {
     noteOf("emit0x100k")
   );
   st(
-    "ingest shape: the ~1.1MB track parses inside the over-threshold budget",
-    stats.parsed === true && stats.parseMs < 4000,
-    `${stats.cueCount} cues / ${stats.bytes} bytes in ${noteOf("parseMs")}`
+    "ingest shape: the ~1.1MB SRT converts + parses through the live chain inside the over-threshold budget",
+    stats.parsed === true && stats.chainMs < 400,
+    `${stats.cueCount} cues / ${stats.bytes} bytes, convert=${noteOf("convertMs")} parse=${noteOf("parseMs")} chain=${noteOf("chainMs")}`
   );
   st(
     "ingest shape: the offset reparse rides the same budget",
-    stats.reparseMs < 4000,
+    stats.reparseMs < 400,
     noteOf("reparseMs")
   );
   st(

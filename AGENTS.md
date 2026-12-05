@@ -1305,12 +1305,23 @@ iframes, same-origin and cross-origin:
   its one real-floor row could not produce a spawn in the shipped bundle,
   and the in-band fallback rendered byte-identical cues; the native `<track>`
   parse stays ledger-rejected on ingest ownership, so the cooperative arm
-  is the whole decision space). The timing-line recognizer is ONE
-  single-exec regex twin (the T2 reopen adoption, Nov 2026: 12-15% on
-  the ingest tripwire shape, 7-11% on real SRT/prose/VTT corpora, exact
-  cue-output parity + hostile column; the manual charCode scanner and its
-  `timecodeToSeconds`/`isDigitCode` engines died with the verdict), with the
-  `indexOf` pre-guard kept as the intake admission gate; `subtitles.js` — the main-thread surface:
+  is the whole decision space). The timing-line recognizer is the manual
+  charCode scanner — the Chromium ingest re-price (Dec 5 2026) restored it
+  over the T2 regex twin on V8 evidence (4.94/6.97/2.49/8.68ms against the
+  twin's 6.80/8.68/3.06/10.62 on the dense/real/prose/VTT corpora, exact
+  cue-output parity plus a hostile column), opening with the `indexOf`
+  pre-guard as the intake admission gate and walking separators and digit
+  runs once through `digitsToInt` accumulation — no per-field closure, no
+  capture array. The cue-index gate is the same shape (`isCueIndexLine`
+  over the exact `\s` code-point set, so an SRT index line never builds a
+  regex match), and `parseCueBlock` finds its timing line by scanning the
+  block in place instead of splitting it into a line array. Normalization
+  is the converters' contract: `parseSubtitlesAsync` consumes
+  already-normalized text (a second `normalizeText` there was a same-task
+  re-proof of what `srtToVtt`/`ensureVttHeader` just established; dropping
+  it measured ~10% of a parse), and the dead sync `parseSubtitles` face
+  retired with the same batch — the cooperative async arm is the one live
+  path; `subtitles.js` — the main-thread surface:
   eager `SubtitleSession`
   (ForgeTrack renderer 8 concurrent cue slots, cue scheduling is OURS — no
   native TextTrack anywhere on the path: the file never enters the video's
@@ -1605,10 +1616,10 @@ new code-level evidence:
   `<track src>` fetch rides only the media element's own fetch path and can
   bypass neither CORS nor the GM grant. The fallback (fetch text → blob-track)
   is async and media-lifecycle-timed, which strands boot-restore behind a
-  fetch/parse round-trip and forces the sync-offset stepper off its
-  zero-await `parseSubtitles(text, offset)` reparse path — that sync path IS
-  the product; parsing costs were never the complaint the main-thread parser
-  fixes.
+  fetch/parse round-trip; and the ingest owns its cue list outright (the
+  sync-offset stepper rebuilds from the parsed list through `#applyBase`,
+  never a reparse), which is the boundary a native track cannot cross —
+  parsing costs were never the complaint the main-thread parser fixes.
 - **Toast popover migration — rejected on top-layer push.** `popover` surfaces
   render in the top layer, so a toast could then paint above the open panel,
   inverting the documented z doctrine (`panel(4) > toast(3)`) the panel owns;
@@ -3993,8 +4004,9 @@ stop at the first failure:
   benchmarked in the REAL engine as regression tripwires — fan dispatch at
   100k emissions (10-subscriber echo-audience shape and the zero-subscriber
   warm read; the fresh-CustomEvent ~2.9µs/emit re-measured and the pooling
-  decline re-recorded), the ingest engine's full 1.1MB / ~19k-cue parse and
-  its offset reparse (double-digit ms), 250k HUD formatter calls, and the
+  decline re-recorded), the ingest chain's live shape at ~1.1MB / ~19k cues
+  (`srtToVtt` + the cooperative `parseSubtitlesAsync`, then one offset
+  reparse; double-digit ms), 250k HUD formatter calls, and the
   zero-alloc allocation probes — the fresh-vs-pooled measurement pairs that
   answer every zero-alloc rewrite candidate: the per-render picture-derive
   box (fresh object at rVFC cadence vs one-retained-picture + one-scratch
@@ -5435,3 +5447,78 @@ or check change landed, the batch's deliverable is this record.
 
 Battery receipt: three consecutive all-green full-battery runs (289 rows, 0
 skipped; 107.8/107.8/107.9s).
+
+**The subtitle-ingest V8 performance batch (Dec 5 2026, user direction
+"V8-performance pass on the subtitle ingest"; src — `forgevtt.js` +
+`subtitles.js` prose, check — `hotpaths.mjs` + `perf-trace.mjs`; six arms
+adopted, the dead sync face retired).** The ingest pipeline read at its hot
+path on the gate's engine (Google Chrome 158.0.8127.108 / V8) with the
+replica two-arm interleaved A/B method — the multi-arm `new Function`
+min-of-N shape measured ~23% skew on identical arms, so the only trustworthy
+reading is two arms alternated per pass. The authoritative run
+(`check/.tmp/v8-final2.mjs`) asserts exact parity before any cost row —
+cue output, conversion bytes and header bytes — across a dense 1.1MB corpus,
+a 1.1MB real-text corpus, an LF-only corpus, a hostile index-line corpus
+(every `\s` code point plus near-misses), and a real VTT, each at offsets
+0/500/−0.25/0.125.
+
+The six arms, each one native shape at its own site:
+
+- **`idx` — the cue-index gate is a code-point scan, not a regex match.**
+  `isCueIndexLine` walks the exact `\s` code-point set through
+  `isSpaceCode`, so an SRT index line is admitted with one `charCodeAt` pass
+  and never builds a regex state machine; `srtToVtt`'s call site consumes it.
+- **`dec` — `decodeCueText` opens with an `indexOf` pre-guard** (`"<"` and
+  `"&"` both absent → return the line untouched), so plain text runs no
+  regex+callback+replace dispatch at all (the decode work only exists where
+  markup or an entity can).
+- **`tsl` — the timing-line leading-whitespace test was tautological**:
+  `left = before.trimEnd()`, so `before.slice(left.length)` is all-whitespace
+  by definition; the test and its `SPACES_RE` died with it.
+- **`tcf` — the timecode field walk is one charCode pass accumulating through
+  `digitsToInt`**, with separator indices `c1`/`c2` locating hours/minutes/
+  seconds/fraction and the per-field closure removed (no capture array, no
+  per-field call). Rejection semantics preserved exactly: the hours group is
+  `\d+` and non-empty (so `c1 === 0` rejects), minutes are 1–2 digits,
+  seconds exactly 2, the fraction 1–3 digits.
+- **`pcb` — `parseCueBlock` finds its timing line by scanning the block in
+  place** instead of splitting it into a line array; the payload read is the
+  equivalence `block.slice(lineEnd + 1).trim()` ≡
+  `lines.slice(i + 1).join("\n").trim()`, with the zero-payload case `""`
+  on both sides.
+- **`nonorm` — the second `normalizeText` left `parseSubtitlesAsync`.** The
+  converters own normalization; a re-normalize there was a same-task re-proof
+  of what `srtToVtt`/`ensureVttHeader` had just established, and dropping it
+  measured ~10% of a parse. The docstring now states the
+  caller-owns-normalization contract.
+
+Measured pairs (exact-parity arms, interleaved): `srtToVtt` **10.020 →
+9.374ms** (−6.5%, the `idx` arm); the async parse **4.886 → 2.959ms**
+(−39.5%); the full live chain **15.286 → 13.381ms** (−12.5%, ratio 0.8754);
+a real VTT's full chain **2.495 → 1.786ms** (−28.4%); `nonorm` alone on the
+async parse **4.915 → 4.429ms** (−10%). The wins are superadditive (per-arm
+savings each measured in isolation), which is why the chain pair is larger
+than any single arm; run-to-run noise is ±3%.
+
+**The gate retarget and the dead face.** The `hotpaths` ingest arm and
+`check/perf-trace.mjs` now time the LIVE chain (`srtToVtt` + awaited
+`parseSubtitlesAsync`, then one offset reparse) instead of the retired sync
+parse, so the budget guards the path the product ships; the chain rows are
+based at **400ms** (≈16–22× the measured ~18–25ms chain in battery
+conditions, a tripwire for shape regressions, never CI jitter) and assert
+`c1.length === c2.length === out.cueCount` across the reparse. Battery rows
+read chain=17.9/18.8/25.1ms (convert 10.5–17.4, parse 7.4–7.8), reparse
+5.1–5.3ms; the absolute scale differs from the probe's because the battery
+corpus and cold-JIT path differ, which is why the budget is a multiplier.
+The dead sync `parseSubtitles` export retired with the batch — the
+cooperative async arm is the one live path — and `subtitles.js`'s stale "the
+same shape `parseSubtitles` yields" prose was corrected to
+`parseSubtitlesAsync`.
+
+No counted census vocabulary moved (no listener/observer/timer, no
+`Date.now()` read, no `RegExp.escape` build site — `isCueIndexLine` removes a
+regex rather than building one). Declines kept, not re-litigated: the
+`normalizeText` ASCII fast path (neutral), wholesale async block-split
+removal, `noindex` (parity false), and the sync-path `scan`/`norm` arms.
+Battery receipt: three consecutive all-green full-battery runs (290 rows, 0
+skipped; 108.7/109.2/107.6s).

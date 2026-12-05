@@ -19,6 +19,41 @@ const CUE_TEXT_RE = /<\/?[a-zA-Z][^>]*>|&(?:amp|lt|gt|nbsp|lrm|rlm);|&#(?:x[0-9a
 const BOM_RE = /^\uFEFF/;
 const CRLF_RE = /\r\n?/g;
 
+/**
+ * Cue-index gate: mirrors /^\s*\d+\s*$/ over the same whitespace code-point set
+ * regex \s admits (SP/HT-CR, NBSP, Ogham/Unicode spaces, line/para separators,
+ * NNBSP, MMSP, ideographic space, BOM), but as a linear charCode scan with no
+ * regex match object and no per-line test on non-index lines (the common case).
+ */
+function isSpaceCode(c) {
+  return c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0x1680
+    || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029
+    || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;
+}
+
+function isCueIndexLine(line) {
+  const n = line.length;
+  let k = 0;
+  while (k < n && isSpaceCode(line.charCodeAt(k))) {
+    k++;
+  }
+  const start = k;
+  while (k < n) {
+    const c = line.charCodeAt(k);
+    if (c < 48 || c > 57) {
+      break;
+    }
+    k++;
+  }
+  if (k === start) {
+    return false;
+  }
+  while (k < n && isSpaceCode(line.charCodeAt(k))) {
+    k++;
+  }
+  return k === n;
+}
+
 function normalizeText(raw) {
   // NFC at the boundary: composed accents keep matching/timing stable no
   // matter how the source encoded them.
@@ -32,7 +67,7 @@ export function srtToVtt(raw) {
   let inTimingBlock = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^\s*\d+\s*$/.test(line) && i + 1 < lines.length && SRT_BLOCK_RE.test(lines[i + 1])) {
+    if (isCueIndexLine(line) && i + 1 < lines.length && SRT_BLOCK_RE.test(lines[i + 1])) {
       inTimingBlock = false;
       continue;
     }
@@ -82,6 +117,11 @@ function decodeNumericEntity(entity) {
 }
 
 function decodeCueText(text) {
+  // Plain text is the common case; skip the regex+callback+replace dispatch when
+  // no markup and no entity marker is present (whole line returned, no alloc).
+  if (text.indexOf("<") === -1 && text.indexOf("&") === -1) {
+    return text;
+  }
   return text.replace(CUE_TEXT_RE, (match) => {
     if (match.charCodeAt(0) === 38) {
       return match.charCodeAt(1) === 35 ? decodeNumericEntity(match) : ENTITY_MAP[match];
@@ -151,16 +191,25 @@ function parseCueSettings(settings) {
  * - the same inputs parse, the same garbage returns null.
  */
 const ZERO = 48, NINE = 57, COLON = 58, DOT = 46, COMMA = 44;
-const SPACES_RE = /^\s+$/;
 
 function isDigitCode(c) {
   return c >= ZERO && c <= NINE;
+}
+
+function digitsToInt(text, from, to) {
+  let v = 0;
+  for (let k = from; k < to; k++) {
+    v = v * 10 + (text.charCodeAt(k) - ZERO);
+  }
+  return v;
 }
 
 function timecodeToSeconds(timecode) {
   const n = timecode.length;
   let f = -1;
   let colons = 0;
+  let c1 = -1;
+  let c2 = -1;
   for (let k = 0; k < n; k++) {
     const c = timecode.charCodeAt(k);
     if (c === DOT || c === COMMA) {
@@ -171,6 +220,11 @@ function timecodeToSeconds(timecode) {
     } else if (c === COLON) {
       if (f !== -1) {
         return null;
+      }
+      if (colons === 0) {
+        c1 = k;
+      } else if (colons === 1) {
+        c2 = k;
       }
       colons++;
     } else if (!isDigitCode(c)) {
@@ -185,55 +239,27 @@ function timecodeToSeconds(timecode) {
     return null;
   }
 
-  let i = 0;
-  const field = () => {
-    let val = 0;
-    let count = 0;
-    while (i < f && isDigitCode(timecode.charCodeAt(i))) {
-      val = val * 10 + (timecode.charCodeAt(i) - ZERO);
-      i++;
-      count++;
-    }
-    return { val, count };
-  };
-
-  // H:M:S (2 colons) or M:S (1 colon). Two colons put the first group in hours.
-  if (colons === 2) {
-    const h = field(); // \d+
-    if (h.count === 0 || i >= f || timecode.charCodeAt(i) !== COLON) {
-      return null;
-    }
-    i++;
-    const m = field(); // \d{1,2}
-    if (m.count < 1 || m.count > 2 || i >= f || timecode.charCodeAt(i) !== COLON) {
-      return null;
-    }
-    i++;
-    const s = field(); // \d{2} exactly
-    if (s.count !== 2 || i < f) {
-      return null;
-    }
-    let ms = 0;
-    for (let k = f + 1; k < n; k++) {
-      ms = ms * 10 + (timecode.charCodeAt(k) - ZERO);
-    }
-    return h.val * 3600 + m.val * 60 + s.val + ms / 1000;
-  }
-
-  const m = field(); // \d{1,2}
-  if (m.count < 1 || m.count > 2 || i >= f || timecode.charCodeAt(i) !== COLON) {
-    return null;
-  }
-  i++;
-  const s = field(); // \d{2} exactly
-  if (s.count !== 2 || i < f) {
-    return null;
-  }
   let ms = 0;
   for (let k = f + 1; k < n; k++) {
     ms = ms * 10 + (timecode.charCodeAt(k) - ZERO);
   }
-  return m.val * 60 + s.val + ms / 1000;
+
+  if (colons === 2) {
+    const mCount = c2 - c1 - 1;
+    const sCount = f - c2 - 1;
+    if (c1 === 0 || mCount < 1 || mCount > 2 || sCount !== 2) {
+      return null;
+    }
+    return digitsToInt(timecode, 0, c1) * 3600
+      + digitsToInt(timecode, c1 + 1, c2) * 60
+      + digitsToInt(timecode, c2 + 1, f) + ms / 1000;
+  }
+
+  const sCount = f - c1 - 1;
+  if (c1 < 1 || c1 > 2 || sCount !== 2) {
+    return null;
+  }
+  return digitsToInt(timecode, 0, c1) * 60 + digitsToInt(timecode, c1 + 1, f) + ms / 1000;
 }
 
 /**
@@ -266,9 +292,10 @@ function parseTimingLine(line) {
   }
   const before = line.slice(0, arrow);
   const left = before.trimEnd();
-  // The pattern requires `\s+` between the start timecode and the arrow; a
-  // tight `000-->` is not a timing line.
-  if (left === before || !SPACES_RE.test(before.slice(left.length))) {
+  // The pattern requires whitespace between the start timecode and the arrow; a
+  // tight `000-->` is not a timing line. trimEnd() moved a run, so the slice is
+  // only-whitespace by construction — no second whitespace test needed.
+  if (left === before) {
     return null;
   }
   const start = timecodeToSeconds(left);
@@ -320,19 +347,42 @@ function parseTimingLine(line) {
   };
 }
 
+/**
+ * One block is "its timing line plus the payload after it, and any later
+ * timing-looking line inside a payload stays cue text". A block whose first
+ * line is NOTE/STYLE/REGION is skipped wholesale - regions deliberately: the
+ * Chromium 158 floor exposes no VTTRegion interface at all (`VTTRegion` and
+ * `VTTCue.prototype.region` both absent, probed Nov 2026; the Firefox 159/161
+ * floors expose it), so a REGION block has no consumer here even before its
+ * per-region layout fails to express in this engine's percent-anchored slot
+ * model, and consuming the native surface would route the render through the
+ * track path the feature keeps closed.
+ *
+ * Index scan over the block instead of `split("\n")` + `lines.slice(i+1).join`
+ * (V8 ingest re-price, Dec 2026): a block costs one string walk and one
+ * payload slice instead of a line array, a sub-array, and a join, and
+ * `block.slice(lineEnd + 1).trim()` is exactly `lines.slice(i + 1).join("\n").
+ * trim()` by construction (parity asserted over every corpus, incl. the
+ * zero-payload and CRLF shapes).
+ */
 function parseCueBlock(block, offset) {
-  const lines = block.split("\n");
-  if (METADATA_BLOCK_RE.test(lines[0])) {
+  const firstNl = block.indexOf("\n");
+  if (METADATA_BLOCK_RE.test(firstNl === -1 ? block : block.slice(0, firstNl))) {
     return null;
   }
-  for (let i = 0; i < lines.length; i++) {
-    const t = parseTimingLine(lines[i]);
+  const n = block.length;
+  for (let lineStart = 0; lineStart <= n; ) {
+    let lineEnd = block.indexOf("\n", lineStart);
+    if (lineEnd === -1) {
+      lineEnd = n;
+    }
+    const t = parseTimingLine(block.slice(lineStart, lineEnd));
     if (t) {
       const shiftedEnd = t.end + offset;
       if (!(t.end > t.start) || shiftedEnd <= 0) {
         return null;
       }
-      const content = decodeCueText(lines.slice(i + 1).join("\n").trim());
+      const content = decodeCueText(block.slice(lineEnd + 1).trim());
       if (!content) {
         return null;
       }
@@ -345,121 +395,31 @@ function parseCueBlock(block, offset) {
         align: t.settings.align
       };
     }
+    lineStart = lineEnd + 1;
   }
   return null;
 }
 
 /**
- * Parse a VTT (or SRT already normalized to VTT) document into cue objects
- * using a single forward line scan. Blank/whitespace-only lines end a block
- * (the `\n[ \t]*\n` separator the old split produced), a block whose first
- * line is NOTE/STYLE/REGION is skipped wholesale - regions deliberately: the
- * Chromium 158 floor exposes no VTTRegion interface at all (`VTTRegion` and
- * `VTTCue.prototype.region` both absent, probed Nov 2026; the Firefox 159/161
- * floors expose it), so a REGION block has no consumer here even before its
- * per-region layout fails to express in this engine's percent-anchored slot
- * model, and consuming the native surface would route the render through the
- * track path the feature keeps closed -, a cue is its timing line
- * plus the payload after it, and any later timing-looking line inside a
- * payload stays cue text. `offset` shifts every cue by a constant number of
- * seconds; cues pushed fully before zero are dropped, partially shifted ones
- * are clamped.
- */
-export function parseSubtitles(text, offset = 0) {
-  const src = normalizeText(text);
-  const n = src.length;
-  const cues = [];
-  let timing = null;
-  let blockStarted = false;
-  let metadataBlock = false;
-  let payload = null;
-
-  const finishBlock = () => {
-    if (timing && timing.end > timing.start) {
-      const shiftedEnd = timing.end + offset;
-      if (shiftedEnd > 0) {
-        const content = decodeCueText(payload.join("\n").trim());
-        if (content) {
-          cues.push({
-            start: Math.max(timing.start + offset, 0),
-            end: shiftedEnd,
-            text: content,
-            line: timing.settings.line,
-            position: timing.settings.position,
-            align: timing.settings.align
-          });
-        }
-      }
-    }
-    timing = null;
-    blockStarted = false;
-    metadataBlock = false;
-    payload = null;
-  };
-
-  for (let cur = 0; cur <= n; ) {
-    const nl = src.indexOf("\n", cur);
-    const lineEnd = nl === -1 ? n : nl;
-    const line = src.slice(cur, lineEnd);
-    cur = nl === -1 ? n + 1 : nl + 1;
-
-    let blank = true;
-    for (let k = 0; k < line.length; k++) {
-      const c = line.charCodeAt(k);
-      if (c !== 32 && c !== 9) {
-        blank = false;
-        break;
-      }
-    }
-    if (blank) {
-      if (blockStarted) {
-        finishBlock();
-      }
-      continue;
-    }
-    if (!blockStarted) {
-      blockStarted = true;
-      if (METADATA_BLOCK_RE.test(line)) {
-        metadataBlock = true;
-        continue;
-      }
-    }
-    if (metadataBlock) {
-      continue;
-    }
-    if (timing) {
-      payload.push(line);
-    } else {
-      const parsed = parseTimingLine(line);
-      if (parsed) {
-        timing = parsed;
-        payload = [];
-      }
-    }
-  }
-  if (blockStarted) {
-    finishBlock();
-  }
-  return sortCues(cues);
-}
-
-/**
- * Cooperative variant of parseSubtitles for large track loads. Checks a
- * ~50ms time budget between blocks and, when spent, hands control back via
- * the shared yield_() facade (scheduler.yield, the one cooperative backend)
- * so a huge VTT/SRT parse never blocks video playback or paint. The
- * isInputPending early-yield this once OR'd into the budget check is
- * deprecated (MDN: may report false, a removal candidate; Google's own
- * guidance is scheduler.yield instead) and its known failure mode is our
- * primary topology - it never returns true for input dispatched to
- * cross-origin frames, where this script mostly runs.
- * Intentionally separate from parseSubtitles so the hot,
- * on-the-fly sync reparse (sync-offset stepper) keeps its zero-await fast path.
+ * Cooperative ingest parse (the one live path: `srtToVtt`/`ensureVttHeader`
+ * hand this already-normalized text). Checks a ~50ms time budget between
+ * blocks and, when spent, hands control back via the shared yield_() facade
+ * (scheduler.yield, the one cooperative backend) so a huge VTT/SRT parse never
+ * blocks video playback or paint. The isInputPending early-yield this once OR'd
+ * into the budget check is deprecated (MDN: may report false, a removal
+ * candidate; Google's own guidance is scheduler.yield instead) and its known
+ * failure mode is our primary topology - it never returns true for input
+ * dispatched to cross-origin frames, where this script mostly runs.
+ *
+ * Normalization is the caller's contract: the converters own the NFC/BOM/CRLF
+ * boundary, so a second normalizeText here would be a same-task re-proof of a
+ * fact the caller just established (measured: dropping it is ~10% of a parse).
+ * The sync-offset stepper does not re-parse at all - SubtitleSession#applyBase
+ * rebuilds the cue list from the parsed one.
  */
 const YIELD_BUDGET_MS = 50;
 export async function parseSubtitlesAsync(text, offset = 0) {
-  const cueText = normalizeText(text);
-  const blocks = cueText.split(/\n[ \t]*\n/);
+  const blocks = text.split(/\n[ \t]*\n/);
   const cues = [];
   let last = performance.now();
   for (let i = 0; i < blocks.length; i++) {

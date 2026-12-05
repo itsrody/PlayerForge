@@ -153,7 +153,7 @@ async function main() {
     });
 
     report.flows.ingest = await session.eval(function main(bust) {
-      return import(`/check/perf/shell/subtitles/forgevtt.js?ts=${bust}`).then((mod) => {
+      return import(`/check/perf/shell/subtitles/forgevtt.js?ts=${bust}`).then(async (mod) => {
         let text = "";
         let n = 1;
         while (text.length < 1100000) {
@@ -164,9 +164,14 @@ async function main() {
           text += `${n}\n${h}:${m}:${s},000 --> ${h}:${m}:${s},900\nPerf cue ${n}\n\n`;
           n++;
         }
+        // The live chain (subtitles.js#ingest): convert, then cooperative parse.
         const t0 = performance.now();
-        const cues = mod.parseSubtitles(text);
-        return { bytes: text.length, cues: cues.length, parseMs: performance.now() - t0 };
+        const vtt = mod.srtToVtt(text);
+        const convertMs = performance.now() - t0;
+        const t1 = performance.now();
+        const cues = await mod.parseSubtitlesAsync(vtt, 0);
+        const parseMs = performance.now() - t1;
+        return { bytes: text.length, cues: cues.length, convertMs, parseMs, chainMs: convertMs + parseMs };
       });
     }, Date.now());
 

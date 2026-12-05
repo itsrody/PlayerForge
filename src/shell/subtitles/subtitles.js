@@ -194,7 +194,7 @@ export class ForgeTrack {
    *  repeat). */
   #offset = 0;
   /** The SHIFTED cue list this sampler schedules, sorted by start (ties by
-   *  end). Plain objects - the same shape parseSubtitles yields, with the
+   *  end). Plain objects - the same shape parseSubtitlesAsync yields, with the
    *  offset baked - so no native cue type ever appears on this path. */
   #cues = null;
   /** First list index whose entries may still activate; entries before it
