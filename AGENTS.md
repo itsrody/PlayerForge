@@ -5723,3 +5723,49 @@ the mid-case CDP feasibility), uncommitted per sweep convention.**
   coarse `maxHeight=min(523.28px, 100% - 16px, 828px)` panel 204.38 inside
   slot/hud 219.38, scrollable. No counted census vocabulary moved (no
   listener/observer/timer, no `Date.now()` read, no regex build site).
+
+**The motion-token retune batch (Dec 5 2026, user direction "adopt faster,
+smoother motion values"; src — `styles.css` token block + comment prose,
+check — the `menus` directional-motion pins; one adoption).** The four
+`--pf-ease-*` tokens were the last hand-tuned motion surface, and their names
+no longer matched their curves: the exit token (`--pf-ease-out: 0.2s
+cubic-bezier(0.4, 0, 1, 1)`) is a slow-start ACCELERATE wearing an ease-out
+name, and the enter lane's back curve (`0.25s cubic-bezier(0.34, 1.56, 0.64,
+1)`) overshot 9.7%. A real-engine probe (`check/.tmp/ease-token-probe.mjs` +
+report, uncommitted per sweep convention — the shipped bundle, GM realm and
+real adopted sheet, sampling computed styles per frame and reading the exact
+serialized transition specs; host inline custom-property overrides gave a
+same-session current-vs-proposed A/B) priced the current and proposed sets:
+
+- **Micro lane (`--pf-ease-duration`/`--pf-ease-curve`) 0.18s
+  `cubic-bezier(0.22,1,0.36,1)` → 0.15s `cubic-bezier(0.16,1,0.3,1)`.** The
+  new curve IS the JS side's `EASE_SNAPPY_CURVE` (core.js), so a cue/toast/
+  checkbox flip and the video-transform snap share one curve vocabulary. The
+  old curve reached 95% at 47% of its duration (84ms of 180ms), spending the
+  other 53% in a sub-5% tail nobody sees; the new one moves the whole visible
+  travel into 0.15s. Measured cue enter half-opacity 24.1 → 6.5ms, cue exit
+  half-opacity 32.4 → 16.8ms with `display` still held until the flip
+  (166.8ms, allow-discrete intact).
+- **Enter lane (`--pf-ease-bounce`) 0.25s `cubic-bezier(0.34,1.56,0.64,1)` →
+  0.22s `cubic-bezier(0.3,1.35,0.5,1)`.** Measured peak overshoot on the
+  panel's 12px travel dropped 9.7%/1.16px → 4.0%/0.48px — the bounce reads as
+  a settle, not a rubber-band, on a full sheet.
+- **Exit lane (`--pf-ease-out`) 0.2s `cubic-bezier(0.4,0,1,1)` → 0.16s
+  `cubic-bezier(0.4,0,0.2,1)`.** Measured half-opacity 133 → 66ms and 95%
+  194 → 116ms; the exit now leaves on a decelerate instead of dawdling through
+  an accelerate. The token name stays `--pf-ease-out` (it names the lane's
+  role, not the timing class; a rename is pure churn, declined).
+
+`lanesDiffer` (enter vs exit differ in duration AND curve) still holds — 0.22s
+vs 0.16s, distinct curves — and the `menus` row's two curve pins moved to the
+new serializations (`cubic-bezier(0.3,1.35,0.5,1)` / `cubic-bezier(0.4,0,0.2,1)`)
+with the note reading `enter 0.22s bounce / exit 0.16s ease-out`. The panel
+consumer comments were already role-based (`ease-out`, `bounce curve`) and
+stayed accurate; the token block's own comment was rewritten to the measured
+numbers. `core.js`'s `EASE_SNAPPY_CURVE` is untouched (the CSS now merely
+shares its literal). No counted census vocabulary moved (no
+listener/observer/timer, no `Date.now()` read, no regex build site); the
+minified sheet's tokens serialize verbatim (`--pf-ease-bounce:0.22s
+cubic-bezier(0.3,1.35,0.5,1)`, etc.) with no glue. Battery receipt: three
+consecutive all-green full-battery runs (293 rows, 0 skipped;
+109.7/110.4/110.2s).

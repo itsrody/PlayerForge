@@ -364,8 +364,8 @@ export async function run({ session, boot }) {
     const covers = (spec) => ["opacity", "translate", "scale", "display"]
       .every((prop) => spec.props.includes(prop));
     const lanesDiffer = enter.durations !== exit.durations && enter.curves !== exit.curves;
-    const enterBounce = enter.curves.includes("cubic-bezier(0.34, 1.56, 0.64, 1)");
-    const exitOut = exit.curves.includes("cubic-bezier(0.4, 0, 1, 1)");
+    const enterBounce = enter.curves.includes("cubic-bezier(0.3, 1.35, 0.5, 1)");
+    const exitOut = exit.curves.includes("cubic-bezier(0.4, 0, 0.2, 1)");
     done({
       ok: opened && closed && hasStarting && lanesDiffer
         && covers(enter) && covers(exit) && enterBounce && exitOut
@@ -383,7 +383,7 @@ export async function run({ session, boot }) {
     status: motion.ok === true ? "pass" : "fail",
     note: motion.ok !== true
       ? (motion.why ?? JSON.stringify(motion))
-      : "enter 0.25s bounce / exit 0.2s ease-out, all four motion props, @starting-style start, ink pinned",
+      : "enter 0.22s bounce / exit 0.16s ease-out, all four motion props, @starting-style start, ink pinned",
     ms: null
   });
 

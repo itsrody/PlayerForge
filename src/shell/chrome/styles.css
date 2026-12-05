@@ -70,10 +70,23 @@
   --pf-font-md: 13px;
   --pf-font-lg: 14px;
 
-  --pf-ease-duration: 0.18s;
-  --pf-ease-curve: cubic-bezier(0.22, 1, 0.36, 1);
-  --pf-ease-bounce: 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-  --pf-ease-out: 0.2s cubic-bezier(0.4, 0, 1, 1);
+  /* Motion tokens (re-measured on the Chromium 158 gate engine, Dec 2026;
+     probe: check/.tmp/ease-token-probe.mjs). The micro lane's curve is the
+     JS side's EASE_SNAPPY_CURVE, so a cue/toast/checkbox flip and the
+     video-transform snap share one curve vocabulary. 0.15s is the whole
+     visible move: the old 0.18s curve reached 95% at 47% of its duration
+     (84ms), spending the other 53% in a sub-5% tail nobody sees. The panel
+     enter keeps the bounce language at a measured 4% overshoot (0.48px on
+     its 12px travel; the old back curve read 9.7%/1.16px, playful on a
+     full sheet). The exit lane is the decelerate shape: the old sampled
+     (0.4,0,1,1) needed 133ms to reach half-opacity and 194ms to 95% (a
+     slow-start accelerate wearing an "ease-out" name); the shipped one
+     reaches them at 66ms and 116ms. --pf-ease-out is named for its role
+     (the exit lane), not the timing class. */
+  --pf-ease-duration: 0.15s;
+  --pf-ease-curve: cubic-bezier(0.16, 1, 0.3, 1);
+  --pf-ease-bounce: 0.22s cubic-bezier(0.3, 1.35, 0.5, 1);
+  --pf-ease-out: 0.16s cubic-bezier(0.4, 0, 0.2, 1);
 
   --pf-space-xs: 4px;
   --pf-space-sm: 6px;
