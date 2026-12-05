@@ -5374,3 +5374,64 @@ rate-1 restore writes again, error count unmoved (`frozen.calls = 0`,
 vocabulary moved. Bundle `161922` → `161909` bytes; CSS fingerprint unchanged
 (`41f21328675b7183…`). Battery receipt: three consecutive all-green
 full-battery runs (289 rows, 0 skipped; 109.2/109.1/109.1s).
+
+**The resume-plane chromify audit (Dec 5 2026, user direction "chromify module
+by module"; post-`1882b6e`, record-only, audit-clean).** The media batch's
+successor walks `src/shell/resume.js` (921 lines, `ResumeStore` +
+`ResumeTracker`) end to end and re-prices every remaining Firefox-era
+micro-shape on the gate's engine (Google Chrome 158.0.8127.108 / V8) before
+touching anything. Artifacts: `check/.tmp/resume-review-probe.mjs` +
+`resume-review-report.json`, uncommitted per sweep convention (page-clock grain
+re-derived at 0.1 ms, parity asserted before every cost row). Six drift
+candidates measured; **no adoption earned, zero stale engine claims, zero
+intake gaps.** The verdicts, one per axis:
+
+- **(R1) the id index build — shipped loop wins.** `#entriesById()`'s manual
+  `new Map()` + `set` walk reads 8,789 ns per 1,000 entries against 15,967 for
+  `new Map(pairs)` and 42,236 for `Object.fromEntries` (1.8×/4.8×). `Map.groupBy`
+  is not a drop-in here — it yields `id → [entry]` and the lookup consumers
+  (`createEntry`/`updateResume`/`updateSubOffset`/`setSubsUrl`) want the entry
+  itself. The file already rides `Map.groupBy` at the ONE site whose shape it
+  answers, `#buildByPath()` (path → entry bucket), so the native operator is
+  used exactly where it fits and nowhere else.
+- **(R2) the max-stamp scan — shipped loop wins 6–10×.**
+  `#diskEchoMatches`' allocation-free numeric walk reads 781 ns against
+  `reduce`'s 4,822 and `Math.max(...)`'s 8,228.
+- **(R3) the bounds pass — declined on rate.** `#enforceBounds()` is `filter`
+  + in-place `sort` on the freshly filtered array + `slice`. The under-cap arms
+  are not fairly comparable (the adaptive harness sized the two arms at
+  different `n`; both are sub-µs on a ~0.1 Hz cleanup path), and the one
+  equal-`n` pair — the over-cap arm at 7,153 ns `toSorted` vs 12,634 shipped
+  (1.77×, ~5.5 µs) — fires only when a foreign doc arrives above the
+  1,000-entry cap, once per overflow. The shipped in-place sort is also correct
+  as written: `kept` is a fresh `filter` result, so no defensive copy exists to
+  remove.
+- **(R4) the known-entry copy — the guard is semantic, not waste.**
+  `#mergeRaw`'s `if (key in incoming)` reads identical to `Object.hasOwn` over
+  the 10-key whitelist (133.1 ns each, 524k passes); the unguarded loop is
+  98.4 ns (3.5 ns/key) but dropping it would clobber a known entry's optional
+  fields with `undefined` whenever the foreign writer omits them. No
+  prototype-carried name exists among `RESUME_ENTRY_FIELDS` and `JSON.parse`
+  yields own properties only, so `in` carries no inheritance hazard either.
+- **(R5) the sorted snapshot — already the fastest native copy-sort.**
+  `sortByUpdatedAt`'s `toSorted` reads 5,469 ns against `slice().sort()`'s
+  6,445 and spread-sort's 6,506.
+- **(R6) the stamp gate — free.** `stampOf` in the comparator reads 4,993 ns
+  against a raw compare's 5,102 (inlined); it stays as the R3
+  Infinity-immortality defense and the comparator's one intake gate.
+
+Re-verified without change: the admission plane is complete (`isValidStore`'s
+root shape, `toFixedShape`'s stamp + string-field gates over the whitelist
+projection, `#diskEchoMatches`' null/non-object/non-finite member refusal, the
+`subsUrl`/`subOffset` getter gates — ledger batch 6 intact); the `Date.now()`
+plane is 6 call sites / 7 reads, all epoch-clock (the measured ~10× cheaper
+read), with the entry cap and duration-scaled checkpoint spans making the 1 ms
+resolution irrelevant; the pagehide belt's prose already carries the Chromium
+floor truth (freeze/resume exposed, `visibilitychange` hidden guaranteed to
+precede every freeze, so the freeze flush stays retired); ownership holds one
+`Fan` + one `Scope`, zero manual removals. No counted census vocabulary moved
+(no listener/observer/timer, no `Date.now()` read, no regex build site); no src
+or check change landed, the batch's deliverable is this record.
+
+Battery receipt: three consecutive all-green full-battery runs (289 rows, 0
+skipped; 107.8/107.8/107.9s).
