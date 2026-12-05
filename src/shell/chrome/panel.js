@@ -3,18 +3,11 @@ import { logger, Scope } from "../../shared/runtime.js";
 import { DomPool, deepestActiveElement, subscribeFullscreen } from "../../shared/dom.js";
 import { formatTime, clamp } from "../../shared/core.js";
 import { button, createIconElement, el } from "./ui.js";
-import { getSetting, onSettingsChanged, setSetting, SETTINGS_SCHEMA, SETTING_KEYS } from "./config.js";
+import { getSetting, onSettingsChanged, setSetting, SETTINGS_SCHEMA } from "./config.js";
 
 /** Stepper drag-follow: pointer travel that crosses one step of sweep. */
 const DRAG_STEP_PX = 14;
 const TAB_NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
-
-/** Auto-detect compact lives in CSS: the stage container query + pointer media
- *  query drive it through the hud layer's compact bus (styles.css compact
- *  writers). The only JS state is the ui.compact setting's explicit value,
- *  surfaced as the panel's data-compact attribute - "on"/"off"/-absent is
- *  the whole contract. */
-const COMPACT_EXPLICIT = { true: "on", false: "off" };
 
 function decimalsOf(step) {
   const str = String(step);
@@ -312,9 +305,10 @@ function createStepper(options) {
  *     setSectionBuilder on first open, with a toast + builder-restore when a
  *     build fails. Open/close is a plain class flip; the sheet carries the
  *     directional motion itself (open arrives from below on the bounce curve,
- *     close sinks back on the plain ease-out - styles.css). Compact mode is an
- *     explicit setting
- *     with a narrow-touch auto-detect re-applied live on breakpoint changes.
+ *     close sinks back on the plain ease-out - styles.css). Compact layout and
+ *     scale are fully automatic: the stage container query and pointer media
+ *     query drive them through the hud layer's compact bus and scale ladder,
+ *     so the panel holds no layout state and reads no setting for its shape.
  *     Dismissal while open: UA-owned Escape (CloseWatcher — floor-guaranteed,
  *     matching the #armDismissal record) plus our guarded document listeners for outside click; close() hands
  *     focus back to the opener (native showModal() semantics, tracked at
@@ -374,33 +368,6 @@ export class SettingsPanel {
     logger.log("panel", "Panel ready");
   }
 
-  /**
-   * The panel's per-open setting read, both visual states in one pass:
-   * compact (the setting override wins as the data-compact attribute
-   * "on"/"off"; an unset setting clears the attribute and the stage
-   * container query auto-detects - live, in the style pipeline, with no
-   * listener - styles.css compact writers) and the zoom scale (the
-   * schema-constrained ui.panelScale factor, an inline zoom on the panel
-   * root; the value 1 clears the write so the sheet's form is the resting
-   * pose. The chosen site is the panel root itself: zoom is inherited -
-   * everything inside scales together through one write, while the panel's
-   * own container query (pf-panel density) keeps reading the UNZOOMED
-   * layout box, so the density triggers stay stage-driven regardless of
-   * the scale - probed). A foreign cross-tab write takes effect on the
-   * next open, like every other per-open read.
-   */
-  #applyCompactSetting() {
-    const explicit = getSetting(SETTING_KEYS.compact);
-    const state = COMPACT_EXPLICIT[explicit];
-    if (state === undefined) {
-      delete this.#root.dataset.compact;
-    } else {
-      this.#root.dataset.compact = state;
-    }
-    const scale = getSetting(SETTING_KEYS.panelScale);
-    this.#root.style.zoom = scale === 1 ? "" : String(scale);
-  }
-
   get element() {
     return this.#root;
   }
@@ -458,7 +425,6 @@ export class SettingsPanel {
     // focus back to it (native showModal() behavior), not just the host.
     this.#returnFocus = deepestActiveElement(this.#shellHost);
     this.#armDismissal();
-    this.#applyCompactSetting();
     this.#root.classList.add("pf-open");
     // Reopen freshness for the already-active section (see onSectionActivate):
     // runs synchronously during the flip, so the new snapshot paints the
@@ -905,9 +871,10 @@ export class SettingsPanel {
     capsule.setAttribute("aria-hidden", "true");
     tabList.appendChild(capsule);
     this.#capsule = capsule;
-    // Density flips (compact setting mid-session) reshape the strip; the
-    // observer re-anchors the capsule whenever the tab boxes move while the
-    // panel is open. One observer, no timers.
+    // Density flips (a stage resize across the compact band or the panel's
+    // own 330px trigger) reshape the strip; the observer re-anchors the
+    // capsule whenever the tab boxes move while the panel is open. One
+    // observer, no timers.
     this.#tabResize = new ResizeObserver(() => {
       if (this.isOpen) {
         this.#moveCapsule();
@@ -931,15 +898,15 @@ export class SettingsPanel {
     root.appendChild(header);
     root.appendChild(body);
     // The panel rides a stage-sized slot (inset:0, pointer-transparent) so
-    // the compact engine resolves wholly in-shadow: the slot is the stage
-    // container Pf-stage AND the compact bus holder; a container lookup from
-    // shadow content to the light-DOM host never resolves (the browser gate
-    // established that), so the slot must exist as the shadow-side stage.
-    // The panel anchors directly against it (inset/margin on .pf-panel) - a
-    // safe-area wrapper between them is not needed: the cutout is handled at
-    // the frame (viewport-fit=cover plus the fullscreen box normalization),
-    // so the panel anchors to the display box instead of carrying a second
-    // env() inset layer (AGENTS.md).
+    // the compact engine resolves wholly in-shadow: the slot is the compact
+    // bus holder and the hud above it is the pf-stage container; a container
+    // lookup from shadow content to the light-DOM host never resolves (the
+    // browser gate established that), so both must exist as shadow-side
+    // elements. The panel anchors directly against the slot (inset/margin on
+    // .pf-panel) - a safe-area wrapper between them is not needed: the cutout
+    // is handled at the frame (viewport-fit=cover plus the fullscreen box
+    // normalization), so the panel anchors to the display box instead of
+    // carrying a second env() inset layer (AGENTS.md).
     this.#slot = document.createElement("div");
     this.#slot.className = "pf-panel-slot";
     this.#hudLayer.appendChild(this.#slot);
@@ -947,12 +914,6 @@ export class SettingsPanel {
     this.#root = root;
     this.#body = body;
     this.#closeButton = closeButton;
-
-    // Compact mode: the setting override writes data-compact; the unset
-    // setting leaves the attribute absent so the stage container query
-    // auto-detects in the style pipeline. Runs after the root claims, since
-    // the write is to the panel's own dataset.
-    this.#applyCompactSetting();
 
     closeButton.addEventListener("click", () => this.close(), { signal: this.#scope.signal });
   }

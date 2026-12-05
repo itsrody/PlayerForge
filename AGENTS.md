@@ -1403,8 +1403,9 @@ iframes, same-origin and cross-origin:
   verb `mountShell` — the file was `inject.js` before the shell-mount
   adoption), `toast.js` (`ToastManager`,
   pooled custom element), `panel.js`
-  (the `ui.panelScale` write rides `#applyCompactSetting()` as the panel
-  root's inline `style.zoom`, per-open like compact), **styles.css** (the
+  (the sheet holds no layout state: compact layout and the panel scale are
+  both fully automatic in the style pipeline — the stage container query
+  lights the compact bus and the scale ladder, §6/§4), **styles.css** (the
   HUD — §6; the section labels carry the `text-box-trim` cap rule).
 
   **Sweep #9 record (chrome/ A→Z, audit-clean).** The three small modules
@@ -1708,8 +1709,8 @@ element-scoped `el.getAnimations()`, and the panel/toast builders' scoped
 is the pooled-clear backend at every pooled render site (panel title/meta,
 toast icon/actions), leaving no `removeChild` loop or `textContent=""`
 reparse in src. **(3) The relational operators already ride the sheet** —
-the compact band's `:not(:has(...))` style query is the live `:has()`
-adoption (inject.js), `:is()` rides the matcher probe, and `Map.groupBy`
+the sheet's `:has()` readers (the toast action row, the open backdrop, the
+icon leaves) are the live `:has()` adoption, `:is()` rides the matcher probe, and `Map.groupBy`
 is the derived-table backend at both real sites (the `POINTER_INTENTS`
 family map at module scope, resume's `#buildByPath` on the merge path) —
 the constructor's C++ hashing replaced the hand loops the derived-table
@@ -2436,6 +2437,11 @@ the shipped rows, caught on the dist-CSS review.)
     zoom-immune motion lane).
   With trim + zoom landed and the readout reverted, the redesign-class
   ledger is closed; nothing further remains open on it.
+  *(Revision, Dec 2026: the `ui.panelScale` setting retired — user direction
+  — in favor of the stage-automatic scale ladder, and `ui.compact` retired
+  with it so compact is auto-only; the `zoom` surface the ledger adopted is
+  the same one the ladder now drives, and the R5/R9 assertions moved with
+  it. See §4's automatic panel layout batch.)*
 
 **The native-replacement wave-2 audit (Nov 2026, user-directed "explore
 more Firefox's C++ replacing JS loops"; post-`5479871`, record-only,
@@ -3307,7 +3313,10 @@ now anchors the second seam too, and the comment records the honest
 posture — a finite beyond-horizon stamp stays the R3 posture, not
 re-decided. Our own writers are untouched: `createEntry` routes through
 `toFixedShape`, and the bridge context is type-gated upstream
-(`mapContextPayload`). Census unchanged.
+(`mapContextPayload`). Census unchanged. *(Revision, Dec 2026: the
+`ui.panelScale`/`ui.compact` rows this batch audited have since retired with
+the stage-automatic panel scale/compact adoption (§4); the coercion verdict
+holds for every row that remains, and no numeric row exists today.)*
 
 **Ledger batch 7 — the shared planes (Nov 2026, directed batch;
 record-only, audit-clean, no rows, no src; one green battery run
@@ -3818,6 +3827,15 @@ Still in force from the design process — rewritten ink-style by user direction
   screenshot. The opaque ink makes the assertion content-independent (spectral
   ratios above); geometry (resting radii, control positions) may not move as a
   side effect of appearance work.
+- **Automatic panel layout, no size setting.** The sheet's compact layout and
+  scale resolve in the style pipeline, never from a stored preference: a stage
+  container query lights the compact bus on small touch stages and steps
+  `zoom` up the ladder (1 → 1.15 at ≥1400px → 1.3 at ≥2400px) on large
+  players. `zoom` is a uniform geometry lane, so the R5 concentricity identity
+  holds under it (visual radius / visual box = authored radius / layout box)
+  and R9 ink is unchanged across the ladder; the panel's own density query
+  keeps reading the unzoomed layout box, so density never re-flips because the
+  sheet scaled (see §4's automatic panel layout batch).
 - The current set is **opaque ink + hairline border, nothing else**
   (separation from video is the `--pf-sheet-border` hairline alone — the rim
   era and the soft drop shadow died by direction, the shadow's glass-era
@@ -4125,11 +4143,12 @@ stop at the first failure:
   the trim row: a seeded section label's computed
   `text-box-trim: trim-both` / `text-box-edge: cap alphabetic` serializations
   plus a zoom-immune height ratio band (`h/fs` bounds hold across the zoom
-  variants); the zoom row: the panel measured open vs `ui.panelScale: 1.15`
-  seeded — computed `zoom` reflects the inline write, rects scale by the
-  factor while computed radii/font-size stay unzoomed authored px (the R5
-  identity), and resting ink unchanged — with a panel-open wait and a
-  close-panel restore before the typed row keeps later rows undisturbed),
+  variants); the automatic-scale row: the panel measured open on the fixture
+  stage (1x, no inline write) then the SDK box widened inline through the
+  ladder — computed `zoom` steps 1.15 at 1500px and 1.3 at 2500px, the box
+  grows, computed radii/font-size stay unzoomed authored px (the R5
+  identity), resting ink unchanged, and the widen restores in the same task
+  before the typed row keeps later rows undisturbed),
   `persist` (storage seeding, resume restore across reboot, the sync-grain
   row: one nudge gesture lands `subOffset` in the tracker's entry, the
   Start-over row proving the explicit boundary writes past the drift
@@ -5769,3 +5788,65 @@ minified sheet's tokens serialize verbatim (`--pf-ease-bounce:0.22s
 cubic-bezier(0.3,1.35,0.5,1)`, etc.) with no glue. Battery receipt: three
 consecutive all-green full-battery runs (293 rows, 0 skipped;
 109.7/110.4/110.2s).
+
+**The automatic panel layout batch (Dec 5 2026, user direction "retire the
+panel size settings, make it automatic"; src — `styles.css`, `panel.js`,
+`config.js`, check — `menus` + `media` cases; two settings retired, one
+surface reused).** The panel carried two layout settings — `ui.compact` (a
+manual compact-mode override) and `ui.panelScale` (a 90/100/115/130% uniform
+zoom). Both retired: the shape now resolves entirely in the style pipeline from
+the player region (the `pf-stage` container query on the hud, whose inline
+size IS the SDK box) and the device pointer form. **Scale is a stage ladder
+that only grows on large players.** Two `@container pf-stage` rules on
+`.pf-panel` step `zoom` — `min-width: 1400px` → 1.15, `min-width: 2400px` →
+1.3, same specificity so the later rule wins at the wider stage, and the
+authored 1x is the unresolved default. The 1280px fixture stage stays at 1x, so
+every other geometry row reads its stable form. `zoom` is deliberately absent
+from the compact/density shared-token ties: it scales the whole resolved sheet,
+so it composes with every tier instead of competing for a declaration, and the
+panel's own container query keeps reading the **unzoomed** layout box (probed:
+the density trigger held under a 0.5 zoom write), so density never re-flips
+because the sheet scaled. **Compact is auto-only.** The explicit override is
+gone: the setting write, the slot's `&:has(.pf-panel[data-compact="on"])` arm,
+and the stage band's `:not(:has(.pf-panel[data-compact="off"]))` off-veto all
+retired, along with the orphaned `--pf-compact-explicit` `@property`. The slot
+merge is now one product — `--pf-compact: calc(var(--pf-compact-auto, 0) *
+var(--pf-is-coarse, 0))` — so a `@container pf-stage (max-width: 480px)` band
+lights the auto half and the coarse-pointer media query gates it: a narrow fine
+-pointer desktop stage reads band 1 but a closed bus, falling to the 330px
+density rule rather than a thumb-sized bottom sheet. Stale stored
+`ui.compact`/`ui.panelScale` keys stay harmlessly unread via the existing
+unknown-key coerce (the ledger-batch-6 revision notes the rows' retirement;
+the coercion verdict holds for every row that remains, and no numeric row
+exists today). The empty "Interface" settings group is acceptable — the
+renderer walks schema groups, so nothing renders for a group with no rows.
+
+**Probe first** (`check/.tmp/auto-panel-probe.mjs` + `auto-panel-report.json`,
+uncommitted per sweep convention; real Chromium 158 through the shipped
+adopted `styles.css`): the `@container pf-stage` zoom ladder resolves from an
+adopted sheet — 1280px stage → zoom 1 / box 382, 1400px → 1.15 / 439, 2400px →
+1.3 / 496 — the scaled sheet stays auto-centered, and the panel density
+trigger does NOT move under the scale (the container-type reads the unzoomed
+layout box, the recorded reason the ladder composes with the tiers).
+
+**Check rows.** The `menus` case's zoom row is rewritten from the seeded-inline
+-pin to the automatic ladder: the panel is measured open on the 1280px fixture
+stage at `1x` (inline write empty), then the SDK box is widened inline through
+the ladder (`.plyr` 1500px → computed `zoom: 1.15`, 2500px → `1.3`), the box
+grows at each step, computed radii/font-size stay the unzoomed authored px (the
+R5 ratio identity), resting ink is `rgb(14,14,16)` unchanged, `panel.style.zoom
+=== ""` throughout, and the widen restores in the same task so later rows are
+undisturbed (the fixture stage alone can only witness zoom 1, hence driving the
+band by hand). The `media` case's compact block drops the forced (`data-compact
+=on`) and veto (`data-compact=off`) rows and the trailing attribute cleanup —
+the surviving rows are the dashboard (bus 0 / 380px), the narrow-stage band
+(stage 400 → band 1 but merged bus 0 with pointer fine, no attribute), the
+assumed-coarse row (bus 1 / 300px), and the density-plus-compact row (busy 1 /
+264px via narrow stage + coarse only, the automatic bus completing the same
+way the retired veto used to interrupt). `grep` confirms no `panelScale`,
+`ui.compact`, or `data-compact` remains in `src`/`check`/`README` (outside
+`check/.tmp`). Battery: 293 → **291 rows** (two retired rows, zero added); CSS
+fingerprint `2a1f55b6451d1110…`; bundle 156.9 KB. No counted census vocabulary
+moved (no listener/observer/timer, no `Date.now()` read, no regex build site;
+Fan/Scope/`catch {}` counts unchanged). Battery receipt: three consecutive
+all-green full-battery runs (291 rows, 0 skipped; 111.3/111.0/~111s).

@@ -296,13 +296,14 @@ export async function run({ session, boot }) {
     ms: null
   });
 
-  // The compact engine is materially CSS now: the panel carries only the
-  // setting's data-compact attribute, while auto-detect resolves in the style
-  // pipeline (stage container query + pointer media). Rows read the hud bus
-  // (--pf-compact) plus the used panel width, so both the plumbing and the
-  // cascade through the style() reader are credited. The fixture stage is a
-  // fixed 1280px, which keeps every width deterministic. The browser-gate
-  // pointer is a mouse on a wide stage: default auto-detect resolves OFF.
+  // The compact engine is purely automatic now (the explicit setting
+  // retired): the style pipeline resolves it from the stage container query
+  // plus the device pointer form, and the panel carries no attribute at all.
+  // Rows read the hud bus (--pf-compact) plus the used panel width, so both
+  // the plumbing and the cascade through the style() reader are credited.
+  // The fixture stage is a fixed 1280px, which keeps every width
+  // deterministic. The browser-gate pointer is a mouse on a wide stage:
+  // automatic detection resolves OFF.
   const compactDashboard = await session.eval(function main() {
     const host = document.querySelector(".pf-shell");
     const hud = host?.shadowRoot?.querySelector(".pf-panel-slot");
@@ -322,37 +323,6 @@ export async function run({ session, boot }) {
     ms: null
   });
 
-  // Explicit setting wins at any stage: data-compact="on" drives the merged
-  // bus and the compressed shape - no matchMedia, no class stamping.
-  await session.eval(function on() {
-    const panel = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-panel");
-    if (panel) {
-      panel.dataset.compact = "on";
-    }
-  });
-  const forced = await session.eval(function main() {
-    const host = document.querySelector(".pf-shell");
-    const hud = host?.shadowRoot?.querySelector(".pf-panel-slot");
-    const panel = host?.shadowRoot?.querySelector(".pf-panel");
-    if (!hud || !panel) return null;
-    return {
-      bus: getComputedStyle(hud).getPropertyValue("--pf-compact").trim(),
-      width: getComputedStyle(panel).width
-    };
-  });
-  await session.eval(function off() {
-    const panel = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-panel");
-    if (panel) {
-      delete panel.dataset.compact;
-    }
-  });
-  rows.push({
-    name: "compact engine: data-compact=on forces compressed at any stage",
-    status: !!forced && forced.bus === "1" && forced.width === "300px" ? "pass" : "fail",
-    note: forced ? JSON.stringify(forced) : "hud/panel missing",
-    ms: null
-  });
-
   // Real stage geometry the native way: no emulation channel exists on the
   // Chromium floor, so the 400x700 portrait window is the window's own rect -
   // the same viewport width the band math reads - while the localized band
@@ -365,11 +335,11 @@ export async function run({ session, boot }) {
   // while the device pointer form stays fine, so the merged bus correctly
   // stays closed. Then assume the coarse device (inline var - pointer media
   // is not forceable in this headless session) and the full auto semantics
-  // must light up: bus 1 + the compact bottom-sheet corner. The setting's
-  // explicit false must veto ONLY the auto band afterwards.
+  // must light up: bus 1 + the compact bottom-sheet corner. Compact is
+  // auto-only, so the band re-close is the pointer half dropping, not a
+  // setting veto.
   let auto;
   let coarseAssumed;
-  let veto;
   let densGate;
   const windowState = await session.raw.manage().window().getRect().catch(() => null);
   await session.raw.manage().window().setRect({ width: 400, height: 700 }).catch(() => {});
@@ -433,34 +403,15 @@ export async function run({ session, boot }) {
         width: getComputedStyle(panel).width
       };
     });
-    await session.eval(function vetoIt() {
-      const panel = document.querySelector(".pf-shell")?.shadowRoot?.querySelector(".pf-panel");
-      if (panel) {
-        panel.dataset.compact = "off";
-      }
-    });
-    veto = await session.eval(function main() {
-      const host = document.querySelector(".pf-shell");
-      const hud = host?.shadowRoot?.querySelector(".pf-panel-slot");
-      const panel = host?.shadowRoot?.querySelector(".pf-panel");
-      if (!hud || !panel) return null;
-      return {
-        bus: getComputedStyle(hud).getPropertyValue("--pf-compact").trim(),
-        corner: getComputedStyle(panel).borderTopLeftRadius
-      };
-    });
     // Compact-vs-density: at a stage both engines could paint (280px), the
     // compact reader must win the panel shape. Width discriminates: density
     // never sizes the panel, so 264px = min(300px, 100% - 16px) is reachable
     // only through compact; shared tokens (density fired but outranked) can
-    // not move it.
+    // not move it. The coarse half is already lit from the row above, so
+    // narrowing alone completes the automatic bus.
     await session.eval(function dens() {
       const host = document.querySelector(".pf-shell");
       host?.parentElement?.style.setProperty("width", "280px");
-      const panel = host?.shadowRoot?.querySelector(".pf-panel");
-      if (panel) {
-        panel.dataset.compact = "on";
-      }
     });
     densGate = await session.eval(function main() {
       const host = document.querySelector(".pf-shell");
@@ -480,10 +431,6 @@ export async function run({ session, boot }) {
       const host = document.querySelector(".pf-shell");
       host?.parentElement?.style.removeProperty("width");
       host?.shadowRoot?.querySelector(".pf-panel-slot")?.style.removeProperty("--pf-is-coarse");
-      const panel = host?.shadowRoot?.querySelector(".pf-panel");
-      if (panel) {
-        delete panel.dataset.compact;
-      }
     });
   }
   rows.push({
@@ -496,12 +443,6 @@ export async function run({ session, boot }) {
     name: "compact engine: assumed-coarse stage lights the full auto bus",
     status: !!coarseAssumed && coarseAssumed.bus === "1" && coarseAssumed.width === "300px" ? "pass" : "fail",
     note: coarseAssumed ? JSON.stringify(coarseAssumed) : "hud/panel missing",
-    ms: null
-  });
-  rows.push({
-    name: "compact engine: data-compact=off vetoes only the auto band",
-    status: !!veto && veto.bus === "0" && veto.corner === "16px" ? "pass" : "fail",
-    note: veto ? JSON.stringify(veto) : "hud/panel missing",
     ms: null
   });
   rows.push({

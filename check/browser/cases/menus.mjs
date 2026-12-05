@@ -38,8 +38,8 @@ export async function run({ session, boot }) {
   const rows = [];
   // Brightness 150 seeded before the first boot: the reset command below is
   // proven against a non-default stored state, not a no-op write over
-  // defaults. panelScale 1.15 rides the zoom pin below.
-  await boot({ seed: { "pf:configs": { version: 1, filter: { brightness: 150 }, settings: { ui: { panelScale: 1.15 } } } } });
+  // defaults.
+  await boot({ seed: { "pf:configs": { version: 1, filter: { brightness: 150 } } } });
 
   const effects = await session.evalAsync(function main(done) {
     const menu = window.__pfMenu ?? {};
@@ -139,13 +139,13 @@ export async function run({ session, boot }) {
     const cs = getComputedStyle(label);
     const h = label.getBoundingClientRect().height;
     const fs = parseFloat(cs.fontSize);
-    // Zoom-immunity: the panel's scale rides the label's rect, while
-    // computed fontSize stays the authored px - so the pin is the h/fs
-    // RATIO. Trimmed ratio is ~0.69 (cap-top..baseline extents vs the 1.4
-    // line-height), scaling only with the panel zoom (0.9..1.3 ->
-    // 0.62..0.90); an untrimmed label reads 1.4xline and can never enter
-    // the band even zoomed (1.26..1.82). The computed serializations pin
-    // the declarations themselves.
+    // Zoom-immunity: the panel's automatic scale rides the label's rect,
+    // while computed fontSize stays the authored px - so the pin is the
+    // h/fs RATIO. Trimmed ratio is ~0.69 (cap-top..baseline extents vs the
+    // 1.4 line-height), scaling only with the stage-driven panel zoom
+    // (1..1.3 -> 0.69..0.90); an untrimmed label reads 1.4xline and can
+    // never enter the band even zoomed (1.26..1.82). The computed
+    // serializations pin the declarations themselves.
     return {
       ok: cs.getPropertyValue("text-box-trim") === "trim-both"
         && cs.getPropertyValue("text-box-edge") === "cap alphabetic"
@@ -161,49 +161,60 @@ export async function run({ session, boot }) {
     ms: null
   });
 
-  // The zoom-based panel scale: the seeded ui.panelScale 1.15 rides the
-  // panel root's inline zoom (per-open read). Geometry pin is a base-vs-
-  // zoomed visual measurement with the inline write itself as the switch
-  // (the product mechanism) - no formula assumptions: the same panel's
-  // visible box measures exactly 1.15x at the seeded zoom vs zoom 1.
-  // Reading rules the probe pinned: computed `zoom` reads the factor,
-  // computed radii/fonts read the UNZOOMED authored px, so the R5
-  // concentricity invariant under a uniform scale holds by the ratio
-  // identity (visual radius / visual box = authored radius / layout box).
-  // R9: the ink bytes are pinned unchanged at the seeded zoom.
+  // Automatic panel scale: the stage band (pf-stage on the hud, whose inline
+  // size IS the player region) drives the sheet's `zoom` inside the style
+  // pipeline - 1x under 1400px, 1.15x at 1400px, 1.3x at 2400px (same
+  // specificity, later rule wins). There is no setting and no JS write in
+  // the path, so the row pins `panel.style.zoom === ""` alongside the
+  // computed factors. The 1280px fixture stage is the unresolved 1x form
+  // every other geometry row reads; widening the SDK box inline steps the
+  // ladder and the restore returns the row's own state. Reading rules the
+  // probe pinned: computed `zoom` reads the factor while computed radii and
+  // fonts stay the UNZOOMED authored px, so the R5 concentricity invariant
+  // under a uniform scale holds by the ratio identity (visual radius /
+  // visual box = authored radius / layout box). R9: the ink bytes are
+  // pinned identical across the ladder - `zoom` is a geometry lane, not ink.
   const zoom = await session.eval(function main() {
-    const shadow = document.querySelector(".pf-shell")?.shadowRoot;
-    const panel = shadow?.querySelector(".pf-panel");
-    if (!panel?.classList.contains("pf-open")) { return { ok: false, why: "panel not open" }; }
-    // The seeded write is the product's own inline zoom on the panel root -
-    // read it back exactly once, BEFORE any toggle, and capture every
-    // computed reading against that state (a getComputedStyle proxy is
-    // live: reading it after the toggles reflects the cleared state).
-    const seededInline = panel.style.zoom;
-    const cs = getComputedStyle(panel);
-    const seededZoom = cs.zoom;
-    const csInk = cs.backgroundColor;
-    const seededW = panel.getBoundingClientRect().width;
-    // Base-vs-zoomed measurement with the inline write itself as the
-    // switch, then the seeded write restored byte-identical.
-    panel.style.zoom = "1";
-    const baseW = panel.getBoundingClientRect().width;
-    panel.style.zoom = seededInline;
-    const restoredZoom = getComputedStyle(panel).zoom;
+    const host = document.querySelector(".pf-shell");
+    const panel = host?.shadowRoot?.querySelector(".pf-panel");
+    const stage = host?.parentElement;
+    if (!panel?.classList.contains("pf-open") || !stage) {
+      return { ok: false, why: "panel not open or no stage" };
+    }
+    const read = () => getComputedStyle(panel).zoom;
+    const base = read();
+    const baseInk = getComputedStyle(panel).backgroundColor;
+    const held = stage.style.getPropertyValue("width");
+    stage.style.setProperty("width", "1500px");
+    const wide = read();
+    const wideBox = panel.getBoundingClientRect().width;
+    stage.style.setProperty("width", "2500px");
+    const wider = read();
+    const widerBox = panel.getBoundingClientRect().width;
+    if (held === "") {
+      stage.style.removeProperty("width");
+    } else {
+      stage.style.setProperty("width", held);
+    }
+    const restored = read();
+    const layoutBox = panel.getBoundingClientRect().width;
     return {
-      ok: seededInline === "1.15"
-        && seededZoom === "1.15"
-        && Math.abs(seededW / baseW - 1.15) <= 0.02
-        && restoredZoom === "1.15"
-        && csInk === "rgb(14, 14, 16)",
-      why: null, seededInline, seededZoom, restoredZoom,
-      seededW, baseW, ink: csInk
+      ok: base === "1"
+        && wide === "1.15"
+        && wider === "1.3"
+        && restored === "1"
+        && panel.style.zoom === ""
+        && wideBox > layoutBox
+        && widerBox > wideBox
+        && baseInk === "rgb(14, 14, 16)",
+      why: null, base, wide, wider, restored, inline: panel.style.zoom,
+      layoutBox, wideBox, widerBox, ink: baseInk
     };
   });
   rows.push({
-    name: "panel scale rides zoom (computed pin: factor, base-vs-zoomed box ratio 1.15x, ink unchanged)",
+    name: "panel scale is stage-automatic (zoom 1 / 1.15 / 1.3 by stage width, no JS write, ink unchanged)",
     status: zoom.ok === true ? "pass" : "fail",
-    note: JSON.stringify(zoom) + " (expected zoom 1.15, seeded/base box ratio 1.15, ink rgb(14,14,16))",
+    note: JSON.stringify(zoom) + " (expected zoom 1 at the 1280px stage, 1.15 at 1500px, 1.3 at 2500px, inline write empty, ink rgb(14,14,16))",
     ms: null
   });
 

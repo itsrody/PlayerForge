@@ -92,8 +92,9 @@ a video is actually playable, so page shortcuts keep working when playback has
 ended.
 
 **In-player settings panel** (`S`, or from the shell surface): skip step size
-(5/10/15 s), hotkeys on/off, per-gesture toggles, edge-to-edge fullscreen,
-compact panel mode, and uniform panel scale (90/100/115/130%). Settings live
+(5/10/15 s), hotkeys on/off, per-gesture toggles and edge-to-edge fullscreen.
+The panel lays itself out automatically: it compresses on small touch stages
+and scales up on large players, with no size setting to manage. Settings live
 in your browser via the userscript manager's storage and sync live across
 tabs.
 
