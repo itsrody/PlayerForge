@@ -210,7 +210,17 @@ class Stepper {
   }
 
   setValue(next) {
-    this.#apply(this.#roundTo(clamp(Number(next), this.#lo, this.#hi)));
+    const parsed = Number(next);
+    // Non-finite admission: #commit and the live input path gate their own
+    // parses, but this programmatic sink takes whatever a caller hands it.
+    // A NaN commit is unbounded (#committed = NaN makes every
+    // `next !== this.#committed` true, so the onChange re-entry chain never
+    // settles), so the read is the one total gate this sink needs.
+    if (!Number.isFinite(parsed)) {
+      this.#showCommitted();
+      return this.#committed;
+    }
+    this.#apply(this.#roundTo(clamp(parsed, this.#lo, this.#hi)));
     // Programmatic writes always repaint the field (a stale typed value
     // must yield whether or not the value moved).
     this.#showCommitted();

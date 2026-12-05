@@ -39,9 +39,10 @@ const PRESET_ENTRIES = Object.entries(PRESETS);
 const PRESET_OPTIONS = Object.keys(PRESETS).concat(["Custom"]);
 
 // Monomorphic literal comparison. A keyed inner loop (values[key]/preset[key]
-// over ALL_KEYS) makes both load sites megamorphic - measured 93 ns/op vs
-// ~11 ns/op for literal field reads (recorded on the V8-era measure).
-// matchPreset runs on every
+// over ALL_KEYS) makes both load sites megamorphic: re-measured on Chromium
+// 158 (V8) the literal reads hold ~4.1-4.3 ns/op while the keyed loop pays
+// 10.8 / 40.6 / 65.9 / 67.5 ns depending on where the preset's first mismatch
+// lands, so the literal form stays the shape. matchPreset runs on every
 // stepper input during a slider drag and on preset select, so this is on the
 // interaction path. Field order mirrors ALL_KEYS.
 function presetMatches(values, preset) {
@@ -158,10 +159,17 @@ export class FilterSession {
   }
 
   applyPreset(name) {
-    const preset = PRESETS[name];
-    if (!preset) {
+    // Own-property admission: a plain-object lookup answers the prototype
+    // chain too, so a hostile <option value="__proto__"> (the panel lives in
+    // an open shadow root) passes a truthiness guard and writes nine
+    // `undefined`s into the state - an invalid filter string plus a NaN
+    // stepper commit whose onChange re-entry never settles. Object.hasOwn is
+    // the one native read that keeps the preset table's own keys the whole
+    // vocabulary.
+    if (!Object.hasOwn(PRESETS, name)) {
       return;
     }
+    const preset = PRESETS[name];
     for (const key of ALL_KEYS) {
       this.#values[key] = preset[key];
     }
@@ -185,25 +193,24 @@ export class FilterSession {
     for (const key of ALL_KEYS) {
       const def = DEFAULTS[key];
       const raw = getConfigValue(`${CONFIG_PREFIX}.${key}`, def);
-      if (typeof def === "number") {
-        const num = Number(raw);
-        // A saved 0 is a real value (brightness/contrast/saturate allow it):
-        // the old `Number(raw) || def` treated it as absent and silently
-        // reset those to their default on the next load. Only a missing or
-        // non-finite value falls back now.
-        // The present-and-finite answer rides the SAME schema min/max the
-        // steppers commit with (Stepper's clamp-at-every-write-path:
-        // roundTo(clamp(parsed, lo, hi))): foreign-writable storage is one
-        // of this grain's intakes, and an unclamped 1e9 seed would apply
-        // `brightness(1000000000%)` straight off the video — the bound the
-        // FILTER_SCHEMA row already declares, normalized at every intake,
-        // not only the UI commit.
-        this.#values[key] = raw == null || raw === "" || !Number.isFinite(num)
-          ? def
-          : clamp(num, FILTER_SCHEMA[key].min, FILTER_SCHEMA[key].max);
-      } else {
-        this.#values[key] = raw ?? def;
-      }
+      const num = Number(raw);
+      // A saved 0 is a real value (brightness/contrast/saturate allow it):
+      // the old `Number(raw) || def` treated it as absent and silently
+      // reset those to their default on the next load. Only a missing or
+      // non-finite value falls back now.
+      // The present-and-finite answer rides the SAME schema min/max the
+      // steppers commit with (Stepper's clamp-at-every-write-path:
+      // roundTo(clamp(parsed, lo, hi))): foreign-writable storage is one
+      // of this grain's intakes, and an unclamped 1e9 seed would apply
+      // `brightness(1000000000%)` straight off the video — the bound the
+      // FILTER_SCHEMA row already declares, normalized at every intake,
+      // not only the UI commit.
+      // Every FILTER_SCHEMA row declares a numeric default, so this numeric
+      // arm is the schema's one state shape (the retired `raw ?? def` arm
+      // could only have injected a non-number into buildFilterString).
+      this.#values[key] = raw == null || raw === "" || !Number.isFinite(num)
+        ? def
+        : clamp(num, FILTER_SCHEMA[key].min, FILTER_SCHEMA[key].max);
     }
   }
 

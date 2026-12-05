@@ -179,6 +179,86 @@ export async function run({ session, boot }) {
     ms: null
   });
 
+  // The prototype-name intake: the panel lives in an OPEN shadow root, so a
+  // page can append its own <option value="__proto__"> to the Color select.
+  // A plain-object preset lookup answers the prototype chain too (PRESETS
+  // ["__proto__"] is Object.prototype), and a truthiness guard would write
+  // nine `undefined`s into the state: an invalid filter string plus a NaN
+  // stepper commit whose onChange re-entry never settles - measured as an
+  // unbounded recursion that kills the renderer (13 masked "Script error."
+  // rows under a bounded setAttribute instrument before the fix). The row
+  // pins the refusal shape (state, steppers, inline filter and the page
+  // error count all unchanged) AND that the legit table keys still drive the
+  // machine: Cinematic applies, Default restores byte-clean.
+  const hostile = await session.eval(function main() {
+    const shadow = document.querySelector(".pf-shell")?.shadowRoot;
+    const panel = shadow?.querySelector(".pf-panel");
+    if (!panel?.classList.contains("pf-open")) {
+      return { ok: false, why: "panel not open" };
+    }
+    const select = [...panel.querySelectorAll("select.pf-select")]
+      .find((s) => [...s.options].some((o) => o.value === "Cinematic"));
+    if (!select) {
+      return { ok: false, why: "no Color preset select" };
+    }
+    const section = select.closest(".pf-panel-section");
+    const video = document.querySelector("video");
+    const snap = () => ({
+      values: [...section.querySelectorAll(".pf-stepper-input")]
+        .map((i) => `${i.getAttribute("aria-label")}=${i.getAttribute("aria-valuenow")}`)
+        .join("|"),
+      filter: video?.style.filter ?? null
+    });
+    const nineNumeric = (state) => {
+      const rows = state.values.split("|");
+      return rows.length === 9 && rows.every((row) => {
+        const value = row.slice(row.indexOf("=") + 1);
+        return value !== "" && Number.isFinite(Number(value));
+      });
+    };
+    const errors0 = (window.__pfErrors ?? []).length;
+    const before = snap();
+    const option = document.createElement("option");
+    option.value = "__proto__";
+    option.textContent = "__proto__";
+    select.appendChild(option);
+    select.value = "__proto__";
+    select.dispatchEvent(new Event("change"));
+    const after = snap();
+    const errors1 = (window.__pfErrors ?? []).length;
+    // The legit control after the hostile tap: Cinematic must still apply.
+    select.value = "Cinematic";
+    select.dispatchEvent(new Event("change"));
+    const cinematic = snap();
+    // Default restores so a later reopen reads a clean state.
+    select.value = "Default";
+    select.dispatchEvent(new Event("change"));
+    const restored = snap();
+    option.remove();
+    return {
+      ok: errors1 === errors0
+        && nineNumeric(before)
+        && nineNumeric(after)
+        && after.values === before.values
+        && after.filter === before.filter
+        && cinematic.values !== before.values
+        && (cinematic.filter ?? "").includes("brightness(105%)")
+        && restored.filter === "none"
+        && select.value === "Default",
+      why: null,
+      errors: errors1 - errors0,
+      before, after, cinematic, restored
+    };
+  });
+  rows.push({
+    name: "a hostile preset name is refused (prototype intake: steppers/filter/errors unchanged, real presets still apply)",
+    status: hostile.ok === true ? "pass" : "fail",
+    note: hostile.ok === true
+      ? "`__proto__` option refused; nine steppers numeric and unchanged; Cinematic applied; Default restored"
+      : (hostile.why ?? JSON.stringify(hostile)),
+    ms: null
+  });
+
   // Restore the closed precondition: the typed directional-motion row below
   // opens the panel itself and asserts the flip types, so it must start with
   // the panel closed (the trim/zoom rows left it open — a stray `open` flip
