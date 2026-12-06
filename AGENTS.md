@@ -6211,3 +6211,70 @@ bar is audit-clean at this HEAD, and the `isOwnFrame` recursion is the one
 hidden-loop site the earlier catalogs never named. Battery receipt: one green
 full-battery run (296 rows, 0 skipped) on the unchanged tree per the
 record-only convention.
+
+**The `getOrInsertComputed` operator audit (Dec 6 2026, user direction
+"explore a batch of the newer V8 native operators for adoption"; record-only,
+audit-clean).** The prior operator catalogs priced the standing floor
+(`RegExp.escape`, `Map.groupBy`, the sort/`toSorted` verbs, the callback-tax
+axis); this batch re-entered at the newest V8 additions and asked the one
+Native-first question of each: does a named operator own a job the tree
+still spells by hand? The fresh-operator triage found **one** genuine live
+fit — `Map.prototype.getOrInsertComputed` (a memo get-or-create) — and
+declined the rest on consumer-absence or non-fit (see the ledger below). The
+one live fit was measured on the gate's real engine (Google Chrome
+158.0.8127.108 / V8) with the trusted two-arm interleaved A/B method (both
+arms warm, sized above the 0.1 ms page-clock grain, exact parity asserted
+before any cost row). Artifacts under `check/.tmp/`: `map-getorinsert-probe.mjs`
+(the semantics + 465-input parity + interleaved cost probe),
+`map-getorinsert-report.json` and its rerun `.txt`, and
+`map-getorinsert-verdict.md` (the per-site verdict record), uncommitted per
+sweep convention.
+
+- **The operator is real and total.** `Map.prototype.getOrInsertComputed` is
+  present on 158 (and so is `WeakMap.prototype.getOrInsertComputed`), the
+  callback fires only on a miss (it receives the key), an existing value —
+  **including a stored `undefined`** — is returned with no re-insert, and a
+  miss inserts the callback's return value verbatim. Parity over the domain
+  corpus was exact: 0 mismatches, identical cache dumps across the two forms
+  (size 206/206, cap respected) — a candidate `DomainKeyCache` built on the
+  operator is behavior-identical to the shipped form.
+- **The hit path loses, so the memo declines.** The operator hides a lookup
+  from the fast path only to re-call a callback stub on a miss; against a
+  memo whose hits dominate by design, that costs the common path. Measured
+  ratio (candidate / shipped): `map.hit` **2.20×** (2.38 → 5.25 ns/op),
+  `domain.hit` **1.39×** (4.63 → 6.44), `domain.mixed` **1.43×** (4.24 →
+  6.06); the miss paths win only on noise-to-modest margins
+  (`map.miss+insert` 0.94×, `domain.miss+evict` 0.81× with passes spanning
+  0.43–1.06 — no stable lead). `DomainKeyCache`'s live consumers are
+  boot/menu-rate only (`kernel.js` `dumpFrameState`, `page.js`'s responder /
+  skip probe), so there is no hot path to buy and the shipped single-`get()`
+  "never stores undefined" shape is the cheaper, clearer memo. **DECLINE.**
+- **The other get-or-create sites decline on shape + the same hit tax.**
+  `ui.js parsedIcon`'s inner `Map` is the identical memo shape (the measured
+  `map.hit` 2.2× applies), and its parse path deliberately does not store on
+  a failed parse (retry next call) while `getOrInsertComputed` inserts the
+  callback's `undefined` — adoption would need a sentinel merely to preserve
+  the retry semantics of a dead-by-construction belt. `page.js #pipes` is a
+  connection registry, not a memo: its "miss" branch wires listeners, calls
+  `port.start()`, and mints an entry-owned `AbortController`, and the hit
+  branch is followed by mutation (`#touchPipe`) and post/`catch` — no pure
+  get-or-insert to collapse, at bridge message rate. **Both DECLINE.**
+- **The fresh-operator ledger came back empty of consumers.**
+  `Promise.try` (no throw-flat call site whose body isn't already a task /
+  settle boundary), the `Set` algebra family (no pure membership op — the one
+  candidate, resume's foreign-removal `foreignIds`, bounds on `updatedAt`, a
+  predicate no `difference` can express), iterator helpers (scalar walks win
+  on shape; the helper chain allocates), `Array.fromAsync` (no async
+  iterable), `Error.isError` (errors are name-classified, never
+  identity-tested), `Math.sumPrecise` (no float-sum fold), `Float16Array` (no
+  16-bit buffer consumer), base64/hex codecs (no binary wire format),
+  `AbortSignal.throwIfAborted` (`{ signal }` options + `Scope` own the
+  teardown; no manual rethrow site), and `.with` / `toSpliced` (the tree
+  mutates in place or uses `toSorted` where a copy is already required).
+  Each declines on no-consumer or non-fit, none on cost.
+
+Disposition: no src change earned adoption — the one operator with a live
+shape regresses the hit path a memo runs by definition, and the rest have no
+consumer. The Native-first bar is audit-clean at this HEAD. Battery receipt:
+one green full-battery run on the unchanged tree per the record-only
+convention.
