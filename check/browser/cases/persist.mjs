@@ -370,6 +370,45 @@ export async function run({ session, boot }) {
         : progress.why ?? null,
       ms: null
     });
+
+    // Tabular figures on the numeric meta line (the redesign's Motion +
+    // Typography half): the position and percent step under live progress
+    // while a card is visible, so proportional digits would re-shape the
+    // width on every step. The computed pin is the real assertion; the width
+    // swap is a bonus witness over two equal-length digit strings (restored
+    // immediately, so the card is byte-identical for later rows).
+    const tabular = await session.eval(function main() {
+      const meta = document.querySelector(".pf-shell")?.shadowRoot
+        ?.querySelector(".pf-history-card .pf-history-meta");
+      if (!meta) { return { ok: false, why: "no history meta line" }; }
+      const computed = getComputedStyle(meta).fontVariantNumeric ?? "";
+      const original = meta.textContent;
+      const widthOf = (text) => {
+        meta.textContent = text;
+        return meta.getBoundingClientRect().width;
+      };
+      const a = widthOf("0:00 · 50%");
+      const b = widthOf("8:48 · 99%");
+      meta.textContent = original;
+      return {
+        ok: computed.includes("tabular-nums")
+          && Math.abs(a - b) <= 0.5
+          && meta.textContent === original,
+        why: null,
+        computed,
+        widthA: a,
+        widthB: b,
+        restored: meta.textContent === original
+      };
+    });
+    rows.push({
+      name: "History numeric meta rides tabular figures (computed pin + digit-swap width stability)",
+      status: tabular.ok === true ? "pass" : "fail",
+      note: tabular.ok === true
+        ? `font-variant-numeric "${tabular.computed}", digits swapped at equal length held width (${tabular.widthA.toFixed(2)} vs ${tabular.widthB.toFixed(2)}px)`
+        : JSON.stringify(tabular),
+      ms: null
+    });
   } else {
     rows.push({
       name: "cross-tab merge re-renders the pooled History cards keeping the live node",

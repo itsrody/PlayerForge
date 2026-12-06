@@ -75,18 +75,26 @@
      JS side's EASE_SNAPPY_CURVE, so a cue/toast/checkbox flip and the
      video-transform snap share one curve vocabulary. 0.15s is the whole
      visible move: the old 0.18s curve reached 95% at 47% of its duration
-     (84ms), spending the other 53% in a sub-5% tail nobody sees. The panel
-     enter keeps the bounce language at a measured 4% overshoot (0.48px on
-     its 12px travel; the old back curve read 9.7%/1.16px, playful on a
-     full sheet). The exit lane is the decelerate shape: the old sampled
-     (0.4,0,1,1) needed 133ms to reach half-opacity and 194ms to 95% (a
-     slow-start accelerate wearing an "ease-out" name); the shipped one
-     reaches them at 66ms and 116ms. --pf-ease-out is named for its role
-     (the exit lane), not the timing class. */
+     (84ms), spending the other 53% in a sub-5% tail nobody sees.
+
+     The panel arrives on --pf-ease-spring: Chromium 158 ships no native CSS
+     spring, so it is a sampled spring (zeta 0.7, 5 tau) encoded as a
+     multi-stop linear(). Its ~4.6% overshoot matches the earlier back-curve
+     feel but settles rather than rubber-banding (values >1 are valid easing
+     output on linear()). It is a DEDICATED token so --pf-ease-bounce keeps
+     its bezier for the capsule seat and the checkbox knob.
+
+     The exit lane is Material's emphasized-accelerate: a departing surface
+     picks up speed and leaves rather than decelerating to rest. The old
+     (0.4,0,0.2,1) decelerated to a 95% crawl at 116ms (the earlier measured
+     curve change), while the accelerate clears the same short travel with
+     the authority of a dismissal. --pf-ease-out is named for its role (the
+     exit lane), not the timing class. */
   --pf-ease-duration: 0.15s;
   --pf-ease-curve: cubic-bezier(0.16, 1, 0.3, 1);
   --pf-ease-bounce: 0.22s cubic-bezier(0.3, 1.35, 0.5, 1);
-  --pf-ease-out: 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+  --pf-ease-spring: 0.22s linear(0, 0.0356 4%, 0.124 8%, 0.2417 12%, 0.3713 16%, 0.5002 20%, 0.62 24%, 0.7257 28%, 0.8149 32%, 0.887 36%, 0.943 40%, 0.9842 44%, 1.013 48%, 1.0314 52%, 1.0416 56%, 1.0457 60%, 1.0454 64%, 1.0421 68%, 1.0371 72%, 1.0313 76%, 1.0253 80%, 1.0196 84%, 1.0145 88%, 1.01 92%, 1.0064 96%, 1);
+  --pf-ease-out: 0.14s cubic-bezier(0.3, 0, 0.8, 0.15);
 
   --pf-space-xs: 4px;
   --pf-space-sm: 6px;
@@ -647,8 +655,8 @@
     /* - Panel (universal shell panel) - */
     /* Dark sheet centered on the shell on both axes via auto margins. Open/close
        is a plain class flip carrying its own directional motion: the closed
-       base pose below is the exit target with the plain ease-out, while
-       .pf-open carries the enter spec on the bounce curve and @starting-style
+       base pose below is the exit target on emphasized-accelerate, while
+       .pf-open carries the enter spec on the sampled spring and @starting-style
        sets the from-below pose (probe: Chromium 158's startViewTransition
        captures light DOM only, so no pf-panel view-transition group is ever
        created for this shadow-root panel - the class flip is the whole
@@ -679,8 +687,8 @@
       /* Closed by default; @starting-style keys off the display flip. Centered
          on the shell host via auto margins (the margin lane, not translate -
          translate carries the motion), so the sheet is free to arrive from
-         below. The base pose here is the EXIT target with the plain ease-out;
-         .pf-open carries the enter spec on the bounce curve (CSS reads the
+         below. The base pose here is the EXIT target on emphasized-accelerate;
+         .pf-open carries the enter spec on the sampled spring (CSS reads the
          transition from the after-change style, so each direction gets its
          own curve). Breakpoint modes override the inset placement directly.
          The inset tracks the fullscreen safe area (zero while windowed), so
@@ -716,6 +724,18 @@
       border: var(--pf-sheet-border);
       color: var(--pf-fg);
       border-radius: var(--pf-radius-lg);
+      /* Squircle corners: the panel is the HUD's largest sheet (R6), so it is
+         the one surface that reads the softer superellipse as a material
+         choice rather than a squashed pill - the toast is a stadium radius
+         (999px) where squircle is a degenerate no-op. Border-radius stays the
+         authored 16px (R6) and corner-shape only reshapes it; the derived
+         R5 chain (8/5px controls) stays round on purpose - at those radii the
+         round-vs-squircle delta is sub-pixel, and forcing the nested shapes
+         into the superellipse would be a second geometry source for no visible
+         gain. Shipped on the Chromium 158 floor (probed: corner-shape computes
+         to superellipse(2); the earlier ledger declined it as a product
+         decision, reopened here by the redesign direction). */
+      corner-shape: squircle;
       font-size: var(--pf-font-md);
       line-height: 1.4;
 
@@ -723,7 +743,8 @@
       translate: 0 12px;
       scale: 0.98;
       /* Exit lane: the closing flip's after-change style is this base rule, so
-         the sink-back runs on the plain ease-out. */
+         the dismissal leaves on emphasized-accelerate -- a departing surface
+         picks up speed instead of decelerating to rest. */
       transition:
         opacity var(--pf-ease-out),
         translate var(--pf-ease-out),
@@ -738,13 +759,13 @@
         will-change: opacity, translate, scale;
         pointer-events: auto;
         /* Enter lane: the opening flip's after-change style is this rule, so
-           the arrival runs on the bounce curve (this transition wins over the
-           base while .pf-open holds). */
+           the arrival runs on the sampled spring (this transition wins over
+           the base while .pf-open holds). */
         transition:
-          opacity var(--pf-ease-bounce),
-          translate var(--pf-ease-bounce),
-          scale var(--pf-ease-bounce),
-          display var(--pf-ease-bounce) allow-discrete;
+          opacity var(--pf-ease-spring),
+          translate var(--pf-ease-spring),
+          scale var(--pf-ease-spring),
+          display var(--pf-ease-spring) allow-discrete;
       }
 
       /* Single header row: [segmented tabs] [close]. It is the panel's control
@@ -1349,7 +1370,9 @@
        width-neutral stroke twin both measured 0, check/.tmp/
        panel-fix-probe.json). The sliding capsule plus the accent color are
        the whole active cue and both are width-stable, so the strip never
-       re-distributes on activation. */
+       re-distributes on activation. The width-neutral -webkit-text-stroke twin
+       stays declined: at 11px an outline reads muddy rather than emphatic, and
+       the capsule already carries the state without a second ink source. */
     .pf-panel-tabs .pf-panel-tab.pf-panel-tab-active {
       background: transparent;
       color: var(--pf-fg);
@@ -1549,6 +1572,12 @@
     .pf-history-meta {
       font-size: var(--pf-history-meta-size);
       opacity: 0.6;
+      /* The meta line is numeric prose ("domain - 0:12 - 50%"), and the
+         percentages step under real progress while a card is visible; tabular
+         figures keep the digits from re-shaping (0:12 -> 0:48 no longer nudges
+         the width) exactly as the stepper input already does. The title above
+         stays proportional - it is words, not a readout. */
+      font-variant-numeric: tabular-nums;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1866,7 +1895,7 @@
        parses cleanly whether the browser supports the display transition or not.
        Scoped to the HUD subtree like the rest of the surface, so the starting
        state stays as contained as the panel's own rules. This is the from-below
-       pose the bounce curve overshoots into (the probe-confirmed enter start;
+       pose the sampled spring overshoots into (the probe-confirmed enter start;
        the exit is the base rule's own pose - no separate starting style needed
        because the after-change style for a close is the base). */
     @starting-style {

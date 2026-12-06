@@ -3859,6 +3859,18 @@ Still in force from the design process — rewritten ink-style by user direction
   linear-gradient — the only gradient permitted in the HUD. **No inset white
   highlights anywhere** — the rim era (`--pf-header-rim`, `--pf-sheet-inner`'s
   rim insets) retired by direction. Zero blur layers, zero shadow layers.
+- **Quiet Glass geometry, motion and figures (see §4's redesign batch).**
+  The panel sheet carries `corner-shape: squircle` at its authored R6 16px
+  radius — the one surface whose size makes the superellipse read as a
+  material choice; the derived R5 controls (8/5px) stay round and the toast
+  is a stadium radius where squircle is degenerate. Panel motion is the
+  sheet's own directional CSS: enter on the dedicated `--pf-ease-spring`
+  sampled spring, exit on Material's emphasized-accelerate; the toast and
+  cue lanes keep the micro lane, and the capsule/checkbox keep
+  `--pf-ease-bounce`. Numeric readouts (`.pf-history-meta`) ride
+  `tabular-nums`. None of the three touches R1 ink, R4's single gradient,
+  R5/R6 radii, or R9's contrast — R9's geometry assertion now extends to the
+  reshaped corners.
 
 The HUD token sweep (census) re-derived the token plane from both sheets
 (styles.css + inject.js's compact band), comment-stripped: **zero orphaned
@@ -6011,3 +6023,78 @@ Battery receipt: three consecutive all-green full-battery runs (295 rows,
 `1e512748d736229e…`; bundle 157.0 KB (160,773 bytes). No counted census
 vocabulary moved (no listener/observer/timer, no `Date.now()` read, no regex
 build site; Fan/Scope/`catch {}` counts unchanged).
+
+**The Quiet Glass redesign batch (Dec 6 2026, user direction "implement the
+immersive HUD redesign from the chromium skill's design-languages reference";
+src — `styles.css`, check — `hotpaths` + `menus` + `persist`; three
+adoptions, two declines, one token).** The reference's Liquid Glass + Material
+3 Expressive vocabulary was reconciled against the HUD law before anything
+moved: the glass material itself is R1-incompatible by definition (its blur
+IS the look), so the redesign takes the geometry, motion and typography lanes
+and declines the material. Scope decided as A + B + C, achromatic:
+
+- **A — `corner-shape: squircle` on the panel sheet only** (the HUD's largest
+  surface, R6): the authored `border-radius: 16px` is unchanged and
+  `corner-shape` only reshapes it, so R6's number still reads in computed
+  style; the derived R5 chain (8/5px controls) stays round on purpose — at
+  those radii the round-vs-squircle delta is sub-pixel, and forcing it would
+  be a second geometry source for no visible gain. The toast is `999px` (a
+  stadium), where squircle is a degenerate no-op. Floor-probed: it computes
+  to `superellipse(2)`, and the redesign ledger's earlier decline of the word
+  was a product decision, reopened here by the redesign direction.
+- **B — the panel's two motion lanes, one token added.** Enter rides a
+  dedicated `--pf-ease-spring: 0.22s linear(...)`: Chromium 158 ships no
+  native CSS spring, so it is a sampled spring (zeta 0.7, 5 tau window, 26
+  stops at 4% intervals) whose peak stop is 1.0457 (~4.6% overshoot — 0.55px
+  on the 12px travel), matching the old back-curve's felt energy while
+  settling instead of rubber-banding. It is a SEPARATE token so
+  `--pf-ease-bounce` keeps its bezier for the capsule seat and checkbox knob.
+  Exit retunes `--pf-ease-out` to `0.14s cubic-bezier(0.3, 0, 0.8, 0.15)` —
+  Material's emphasized-accelerate: a departing surface picks up speed and
+  leaves, where the old decelerate crawled to 95% at 116ms. Both lanes keep
+  all four motion properties (opacity/translate/scale/display) and the
+  `@starting-style` from-below start; the endpoint pose is identical, so R9
+  ink is untouched. The minifier's `value percent` preservation keeps the
+  multi-stop `linear()` intact in `dist/playerforge.css` (verified), and the
+  spring token carries no calc glue.
+- **C — `font-variant-numeric: tabular-nums` on `.pf-history-meta`.** The
+  meta line is numeric prose (`domain - 0:12 - 50%`) and the percent steps
+  under live progress while a card is visible; tabular figures stop the
+  digits re-shaping the width (the stepper input already rides them). The
+  card title above stays proportional — it is words, not a readout. The
+  width-neutral `-webkit-text-stroke` active-tab emphasis was measured and
+  declined: at 11px an outline reads muddy rather than emphatic, and the
+  sliding capsule already carries the active state without a second ink
+  source (recorded in the active-tab comment).
+- **Declined — the accent color.** The reference's expressive palette wants
+  a tonal accent; the HUD is opaque achromatic ink by design (§6 R3), so a
+  color token would fork the ink story for one surface. Reopening it is a
+  separate future batch with its own R9 assertions. **Declined — Liquid
+  Glass blur** as a law tension, not a capability gap: R1 bans
+  `backdrop-filter` outright and the opaque ink is the resource decision, so
+  no probe was needed.
+
+**Check rows (three, one per adoption).** The `hotpaths` Chromium-floor law
+row is rewritten from "declined surfaces stay out" to "adopted surfaces
+ship, declined surfaces stay out, ink law intact": it reads the LIVE adopted
+sheet and asserts `corner-shape: squircle`, the `--pf-ease-spring` 0.22s
+`linear(` head, the emphasized-accelerate token, and `tabular-nums` present,
+while `interpolate-size` / `text-wrap-style: pretty` stay absent, exactly one
+`linear-gradient`, and zero `backdrop-filter` (the capability probe still
+reads all three as supported, so absence is a decision, not a floor gap).
+The `menus` directional-motion row pins the computed lanes at full depth:
+enter's timing function contains `linear(`, exit's contains
+`cubic-bezier(0.3, 0, 0.8, 0.15)`, the lanes differ in duration AND curve,
+both name all four properties, the sheet carries `@starting-style`, and the
+panel's computed surface/border ink is identical before-open vs after-close.
+The `persist` row pins computed `tabular-nums` on the rendered History meta
+plus a bonus width witness: two equal-length digit strings (`0:00 · 50%` vs
+`8:48 · 99%`) hold the same box width (279.64 vs 279.64px measured) and the
+original text is restored in-task so later rows read a byte-identical card.
+
+Battery receipt: 295 → 296 rows, three consecutive all-green full-battery
+runs (0 skipped; 113.3/113.2/113.2s); CSS fingerprint
+`4e3e40862cd5bc62…`; bundle 157.3 KB (161,121 bytes). No counted census
+vocabulary moved (no listener/observer/timer, no `Date.now()` read, no regex
+build site; Fan/Scope/`catch {}` counts unchanged). All changes uncommitted
+pending the explicit commit direction.

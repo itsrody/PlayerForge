@@ -517,8 +517,10 @@ export async function run({ session }) {
   // This is the ported Firefox-161 ledger. The Firefox rows pinned capability
   // presence/absence (corner-shape & co. were NOT shipped there); Chromium
   // ships all three, so the row's job here is the product decision, not the
-  // capability: the sheet still spells none of them, and the ink law (one
-  // sanctioned gradient, zero backdrop blur) holds in the adopted sheet.
+  // capability: corner-shape is now ADOPTED as part of the Quiet Glass
+  // redesign (squircle on the panel sheet), while interpolate-size and
+  // text-wrap pretty stay declined, and the ink law (one sanctioned gradient,
+  // zero backdrop blur) holds in the adopted sheet.
   const chromium = await session.eval(function main() {
     const supports = {
       textWrapBalance: CSS.supports("text-wrap-style", "balance"),
@@ -564,9 +566,13 @@ export async function run({ session }) {
       sheets: sheets.length,
       chars: sheetText.length,
       cornerShape: sheetText.includes("corner-shape"),
+      squircle: /corner-shape:\s*squircle/.test(sheetText),
       interpolateSize: sheetText.includes("interpolate-size"),
       pretty: /text-wrap-style:\s*pretty/.test(sheetText),
       balance: /text-wrap-style:\s*balance/.test(sheetText),
+      spring: /--pf-ease-spring:\s*0\.22s\s+linear\(/.test(sheetText),
+      exitAccelerate: /--pf-ease-out:\s*0\.14s\s+cubic-bezier\(\s*0\.3\s*,\s*0\s*,\s*0\.8\s*,\s*0\.15\s*\)/.test(sheetText),
+      tabularNums: /font-variant-numeric:\s*tabular-nums/.test(sheetText),
       gradients: (sheetText.match(/linear-gradient/g) ?? []).length,
       backdrop: sheetText.includes("backdrop-filter")
     };
@@ -606,13 +612,17 @@ export async function run({ session }) {
       JSON.stringify(chromium.typed)
     );
     st(
-      "Chromium floor: declined surfaces stay out of the live HUD sheet, ink law intact",
+      "Chromium floor: adopted surfaces ship, declined surfaces stay out, ink law intact",
       chromium.supports.cornerShape === true
         && chromium.supports.interpolateSize === true
         && chromium.supports.textWrapPretty === true
         && chromium.sheet.sheets >= 1
         && chromium.sheet.balance === true
-        && chromium.sheet.cornerShape === false
+        && chromium.sheet.cornerShape === true
+        && chromium.sheet.squircle === true
+        && chromium.sheet.spring === true
+        && chromium.sheet.exitAccelerate === true
+        && chromium.sheet.tabularNums === true
         && chromium.sheet.interpolateSize === false
         && chromium.sheet.pretty === false
         && chromium.sheet.backdrop === false

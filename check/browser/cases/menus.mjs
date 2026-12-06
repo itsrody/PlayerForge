@@ -469,17 +469,17 @@ export async function run({ session, boot }) {
   await sleep(220);
 
   // The directional panel motion is the sheet's own CSS on .pf-panel, not a
-  // view transition: the closed base rule is the exit pose on the plain
-  // ease-out, .pf-open is the enter pose on the bounce curve (CSS reads the
-  // transition from the after-change style, so each direction gets its own
-  // curve), and the @starting-style block supplies the from-below start.
-  // Probe: Chromium 158's startViewTransition captures light DOM only, so the
-  // shadow-root panel never produced a ::view-transition group - the earlier
-  // type-keyed rules painted nothing. Measured here: the two lanes' computed
-  // transition specs are genuinely asymmetric (different duration AND curve,
-  // all four motion properties in both), the sheet carries the @starting-style
-  // start, and the ink stays pinned across open/close (R9 - the redesign
-  // decision is motion-lane only, so endpoint pose must not move).
+  // view transition: the closed base rule is the exit pose on Material's
+  // emphasized-accelerate, .pf-open is the enter pose on the sampled spring
+  // (CSS reads the transition from the after-change style, so each direction
+  // gets its own curve), and the @starting-style block supplies the from-below
+  // start. Probe: Chromium 158's startViewTransition captures light DOM only,
+  // so the shadow-root panel never produced a ::view-transition group - the
+  // earlier type-keyed rules painted nothing. Measured here: the two lanes'
+  // computed transition specs are genuinely asymmetric (different duration AND
+  // curve, all four motion properties in both), the sheet carries the
+  // @starting-style start, and the ink stays pinned across open/close (R9 -
+  // the redesign decision is motion-lane only, so endpoint pose must not move).
   const motion = await session.evalAsync(async function main(done) {
     const host = document.querySelector(".pf-shell");
     const panelEl = () => host?.shadowRoot?.querySelector(".pf-panel");
@@ -535,26 +535,30 @@ export async function run({ session, boot }) {
     const covers = (spec) => ["opacity", "translate", "scale", "display"]
       .every((prop) => spec.props.includes(prop));
     const lanesDiffer = enter.durations !== exit.durations && enter.curves !== exit.curves;
-    const enterBounce = enter.curves.includes("cubic-bezier(0.3, 1.35, 0.5, 1)");
-    const exitOut = exit.curves.includes("cubic-bezier(0.4, 0, 0.2, 1)");
+    // The enter lane is the sampled spring (a multi-stop linear()): computed
+    // serialization keeps the `linear(` head, which distinguishes it from any
+    // cubic-bezier and pins the spring lane without matching its 26 stops.
+    const enterSpring = enter.curves.includes("linear(");
+    // The exit lane is Material's emphasized-accelerate.
+    const exitAccelerate = exit.curves.includes("cubic-bezier(0.3, 0, 0.8, 0.15)");
     done({
       ok: opened && closed && hasStarting && lanesDiffer
-        && covers(enter) && covers(exit) && enterBounce && exitOut
+        && covers(enter) && covers(exit) && enterSpring && exitAccelerate
         && inkBefore === inkAfter,
       opened, closed, hasStarting, lanesDiffer,
       enterProps: enter.props, exitProps: exit.props,
       enterDurations: enter.durations, exitDurations: exit.durations,
       enterCurves: enter.curves, exitCurves: exit.curves,
-      enterBounce, exitOut,
+      enterSpring, exitAccelerate,
       inkBefore, inkAfter
     });
   });
   rows.push({
-    name: "the panel carries its own directional motion: enter on the bounce curve, exit on the plain ease-out (@starting-style start, ink pinned)",
+    name: "the panel carries its own directional motion: enter on the sampled spring, exit on emphasized-accelerate (@starting-style start, ink pinned)",
     status: motion.ok === true ? "pass" : "fail",
     note: motion.ok !== true
       ? (motion.why ?? JSON.stringify(motion))
-      : "enter 0.22s bounce / exit 0.16s ease-out, all four motion props, @starting-style start, ink pinned",
+      : "enter 0.22s linear() spring / exit 0.14s emphasized-accelerate, all four motion props, @starting-style start, ink pinned",
     ms: null
   });
 
