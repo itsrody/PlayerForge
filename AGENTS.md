@@ -6278,3 +6278,80 @@ shape regresses the hit path a memo runs by definition, and the rest have no
 consumer. The Native-first bar is audit-clean at this HEAD. Battery receipt:
 one green full-battery run on the unchanged tree per the record-only
 convention.
+
+**The native-delegation surface audit (Dec 6 2026, user-directed delegation
+audit of the remaining manual JS implementations; post-`90d3b81`, record-only,
+audit-clean).** The operator catalogs had closed the question from the loop
+side; this batch asked it from the DELEGATION side — which still-manual JS
+implementation is a job a named native V8/Chromium 158 operator could take
+WHOLE — and priced the two survivors on the gate's real engine (Google Chrome
+`158.0.8127.108` / V8, headless chromedriver, page-clock grain 0.1 ms) with
+the two-arm interleaved A/B method, both arms warm, exact parity asserted
+before every cost row. Artifacts: `check/.tmp/normalize-text-probe.mjs` (the
+`normalizeText` pre-guard arms, the `getDomainKey` replaceAll-vs-regex axis,
+and the operator-ledger re-witness) + `normalize-text-report.json` (clean copy
+`.clean.json` after stripping the harness's two header lines) and
+`check/.tmp/delegation-inventory.mjs` + `.json` (the comment-stripped surface
+census importing the census stage's `stripComments`), all uncommitted per sweep
+convention.
+
+- **(N1) the `normalizeText` pre-guards — declined, noise-scale on a
+  once-per-ingest call.** The shipped chain is
+  `raw.normalize("NFC").replace(BOM_RE, "").replace(CRLF_RE, "\n")`
+  (`forgevtt.js:57`). The priced candidate opened with an `indexOf` pre-guard
+  on the CR (and a BOM twin) so a pure-LF track skips the two replace scans.
+  Parity was exact (0 mismatches over the edge column — LF, CRLF, mixed, BOM
+  at head, empty, NBSP/FEFF shapes — every arm's `sinkEqual` true), and the
+  hand-built corpus read 1.1 MB per normalize call. But the deltas are
+  unstable at the measured scale: over 64 LF calls the guard saved
+  ~0–9 µs/call, over 32 CRLF calls ~0–62 µs, and the mixed arm flipped sign
+  between runs (`bothGuard` +12.5 µs then −50 µs) while the CRLF arm read
+  FASTER than shipped *while doing strictly more work* (an added `indexOf`
+  plus the same `replace`) — the noise tell that says the reading is
+  scheduling, not work. Against a ~550 µs normalize call the best honest
+  reading is ~1.6%, and `normalizeText` runs once per ingest (the parse memo
+  means an offset rebuild never reparses), so the ceiling is well under 1% of
+  the ~11 ms/1.1 MB parse — the noise scale the series declines. **Decline.**
+- **(N2) `getDomainKey`'s `replaceAll(".", "-")` vs a regex twin — declined,
+  memoized boot-rate.** `page.js:80`'s dotted-host → dash-key write measured
+  31.6–32.5 ms per 512,000 calls shipped against 28.3–29.1 ms for the
+  `/[.]/g` twin (~8%, ~5–6 ns/call), parity exact over the 7-host corpus. But
+  the compute runs once per distinct hostname per realm inside
+  `DomainKeyCache` (the `get()` hit path is the one consumers actually pay),
+  and the consumer set is boot/menu rate (`dumpFrameState`, the context
+  responder, the skip probe); at that rate the native, readable `replaceAll`
+  form wins over a regex twin that saves nanoseconds behind a memo.
+  **Decline.**
+- **The operator ledger re-witnessed on the floor, and the census pinned the
+  surface.** Every priced operator is present (`Map.getOrInsertComputed`,
+  `Float16Array`, `Math.sumPrecise`, `Error.isError`, the TypedArray
+  base64/hex pair, `URLPattern`, `Intl.DurationFormat`, `CloseWatcher`, the
+  Set algebra, the string well-formed verbs) except **`Array.zip`, which is
+  absent** — recorded so a future "zip two arrays" idea knows the operator
+  the other engines ship is not on this floor. The inventory (23 modules; 74
+  comment-stripped occurrences over 27 families) closed the delegation
+  question with counts rather than assertion: **zero** `Intl.*`,
+  `TextEncoder`/`TextDecoder`, `Blob`, `FileReader`, `URLSearchParams`,
+  `elementFromPoint`, `structuredClone`, and `scrollTo/scrollIntoView`; 2
+  `matchMedia` (the two coarse-pointer gates — `entry.js`'s skip probe and
+  `shell.js`'s vv mirror, both boot-rate); 3 `padStart` calls on 2 lines
+  (the `srtToVtt` timecode formatter at ingest-scanner rate, and
+  `randomNonce`'s hex fallback — already the native op); 2 `.at(-1)` (the
+  store copy-on-write walkers, the V8-rewrite shape); 2 `normalize`, 1
+  `replaceAll`, 4 global `replace` (contract's `kebab` derive, `page`'s
+  `stripNonAscii`, `mount`'s viewport-fit pair, forgevtt's timing-arrow
+  escape — each module-init or per-load); 2 `Map.groupBy`/`getOrInsertComputed`
+  sites (the adopted `#buildByPath` + `POINTER_INTENTS`); 4 `RegExp.escape`
+  build sites (the census row's adopted totality); 4 `URL.parse`, 5
+  `Promise.withResolvers`, 4 `AbortSignal.any`/`timeout`; and the DOM reads
+  (8 `getBoundingClientRect`, 5 `getComputedStyle`, 8 `closest`/`matches`) all
+  on their recorded claimed paths. Every family either IS the native operator
+  already or sits at a rate where no native op has work left to claim.
+
+Disposition: no src change earned adoption. The delegation surface is
+saturated the same way the operator surface was: the one candidate with a
+numerical edge (`replaceAll` → regex) hides behind a memo at boot rate, and
+the one on the ingest path (`normalizeText` guards) is noise-scale on a
+once-per-load call whose whole parse is already ~11 ms. The Native-first bar
+is audit-clean at this HEAD. Battery receipt: one green full-battery run on
+the unchanged tree per the record-only convention.
