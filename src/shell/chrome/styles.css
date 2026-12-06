@@ -784,8 +784,11 @@
          scrolls underneath, a scroll-driven timeline (the panel is the nearest
          scroll container) ramps --pf-scroll-edge from 0 to 100% over the first
          24px of scroll, fading in the solid-to-transparent tail that covers
-         the content passing under the bar. The hairline rides the band, so
-         rest is fully unmarked. */
+         the content passing under the bar. The band carries NO hairline: the
+         fade's ink tail is the whole edge treatment. The 1px border-bottom
+         the band once rode is retired by direction - the bar reads clean at
+         rest AND while scrolled, and the tail alone dissolves the passing
+         content into the bar. */
       .pf-panel-header {
         position: sticky;
         top: 0;
@@ -817,7 +820,9 @@
            carries the fade (the glass era's mask image bounded that now-gone
            backdrop-filter). */
         background: linear-gradient(to bottom, var(--pf-sheet), transparent);
-        border-bottom: 1px solid var(--pf-border-soft);
+        /* No border here: the hairline the band once carried is retired by
+           direction (a clean bar under the tabs, at rest and mid-scroll);
+           the fade's ink tail is the only edge the band paints. */
         /* The scroll timeline still owns engagement: it writes
            --pf-scroll-edge (0% at rest, 100% after 24px), and the whole
            band fades by that share. The divisor maps the animated

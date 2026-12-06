@@ -3822,7 +3822,10 @@ Still in force from the design process — rewritten ink-style by user direction
   second surface and rest is byte-identical, while the band's visible work is
   the TAIL that dissolves content under the bar (the ramp alone left the bar
   transparent through the first 24px, so body text read through the tab
-  labels). The panel hides its own scrollbar (`scrollbar-width: none`), which
+  labels). The band paints **no hairline**: the fade's ink tail is the whole
+  edge treatment (the 1px bottom border it briefly carried is retired by
+  direction — the bar stays clean under the tabs at rest and mid-scroll).
+  The panel hides its own scrollbar (`scrollbar-width: none`), which
   makes the band the panel's whole scroll affordance; the bounded
   `.pf-history-list` nested scroller keeps its visible `thin` bar on purpose —
   it has no band, so the bar is its only affordance.
@@ -6096,5 +6099,24 @@ Battery receipt: 295 → 296 rows, three consecutive all-green full-battery
 runs (0 skipped; 113.3/113.2/113.2s); CSS fingerprint
 `4e3e40862cd5bc62…`; bundle 157.3 KB (161,121 bytes). No counted census
 vocabulary moved (no listener/observer/timer, no `Date.now()` read, no regex
-build site; Fan/Scope/`catch {}` counts unchanged). All changes uncommitted
-pending the explicit commit direction.
+build site; Fan/Scope/`catch {}` counts unchanged).
+
+**The R4 hairline retirement (Dec 6 2026, user direction "remove it"; src —
+`styles.css` R4 band + header docblock; one subtraction).** The redesigned
+header band briefly carried `border-bottom: 1px solid var(--pf-border-soft)`
+under the fade — a hard line at the bar's lower edge. By direction it is gone
+entirely: the band now paints the gradient ink tail alone as its whole edge
+treatment, at rest (edge 0 → invisible) and mid-scroll (the 24px tail
+dissolving content under the bar), so the bar stays clean under the tabs in
+both states. The `::before` rule and the header docblock records the removal
+and its reason (the fade's ink tail is the edge; a hairline is a second
+painted surface the flat-resolution law does not ask for). The unrelated
+numeric-stepper arrow splitter (`.pf-stepper-btn:first-child`) stays — it is
+a control divider, not HUD chrome. AGENTS §6 R4 reworded to state "The band
+paints no hairline". No gate rows moved: the `media` R4 rows (rest unmarked /
+band engagement over passing content / occlusion / capsule seat) read the
+gradient and the header ink, neither of which the border touched. Battery
+receipt: three consecutive all-green full-battery runs (296 rows, 0 skipped;
+113.1/109.8/110.0s); CSS fingerprint `4441db9108f33dcb…`; bundle 157.3 KB.
+No counted census vocabulary moved. All changes uncommitted pending the
+explicit commit direction.
