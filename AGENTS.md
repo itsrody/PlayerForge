@@ -6120,3 +6120,94 @@ receipt: three consecutive all-green full-battery runs (296 rows, 0 skipped;
 113.1/109.8/110.0s); CSS fingerprint `4441db9108f33dcb…`; bundle 157.3 KB.
 No counted census vocabulary moved. All changes uncommitted pending the
 explicit commit direction.
+
+**The hidden-loops audit (Dec 6 2026, user direction "audit hidden loops the
+explicit-loop censuses miss"; record-only, audit-clean).** The prior loop
+catalogs (saturation, C++-operators-first, loop-body walk, wave-2 callback
+tax, native-helper loop batch) all counted EXPLICIT loop statements and a
+named callback-helper set. This batch asked the complementary question: what
+iteration rides syntax those counters never inspect — native array verbs the
+helper census skipped, spread, `split`/`join`/`replace`, `new Map`/`new Set`
+construction, recursion, and the implicit walks inside the DOM/`Object`
+vocabulary — and does any such site still do work a named native operator
+could take? Artifacts: `check/.tmp/hidden-loops-inventory.mjs` (a
+comment-stripped per-module census importing `stripComments` from
+`check/stages/census.mjs`) plus its `.json` output and
+`hidden-loops-verdicts.md` (the per-family verdict record), all uncommitted
+per sweep convention.
+
+**The census re-derived the baseline and added the implicit plane.** Explicit:
+c-for 56, for-of 67, while 12 (zero for-in / do-while / for-await — the
+`for...in` sites the earlier records name had already ridden `Object.entries`
+under the V8-rewrite batch). Callback helpers: map 13, filter 7, find 5, sort
+4, flatMap 3, groupBy 2, some 1 (zero forEach / reduce / every / Array.from —
+`reduce` was never adopted and the fail-fast scans read as `some`/manual
+walks). Implicit: spread 28, replace 19, new Map 15, new Set 15, join 10,
+split 8, Object.entries 5, replaceChildren 5, Object.keys 3, Object.assign 3
+(zero Object.values / matchAll / `push(...spread)`). Recursion: exactly one
+recursive function in `src` — `page.js` `isOwnFrame`'s inner `scan`.
+
+**Every hidden walk landed in an already-adjudicated class; no adoption was
+earned.** The families, one verdict each:
+
+- **Already the native operator** — the hidden loop IS the engine call.
+  `entry.js` `AD_HOST_SUFFIXES/PREFIXES.map(RegExp.escape).join` builds ONE
+  compiled `AD_HOST_RE` alternation (the D2 adoption; the `.map` is
+  module-init, the scan it replaces is the compiled regex). `detection.js`
+  `REGISTRY.flatMap(...).join` produces `ANCHOR_PROBE`/`RECORD_PROBES`
+  feeding ONE `closest()` C++ walk plus the per-record `matches()` tie loop.
+  The `Object.entries` attr walks (ui.js `el`, dom.js
+  `DOMManager.createElement`, store.js `setFields`) are the V8-rewrite
+  batch's measured adoption. `Map.groupBy` at resume `#buildByPath`,
+  `#applyBase`/`#enforceBounds`'s `sort`/`toSorted`/`filter`, and
+  `sortCues`' comparator-free packed `Float64Array` default sort are the
+  recorded forms.
+- **Module-init derived tables** (one pass per realm eval, then frozen):
+  contract.js's `GESTURE_IDS`/`GESTURES`/`GESTURE_ACTIONS` + `kebab`
+  replace; config.js's schema `map`/`Object.fromEntries` + `GESTURE_TOGGLES`;
+  filter.js's `ALL_KEYS`/`DEFAULTS`/`PRESET_ENTRIES`;
+  actions.js's `POINTER_INTENTS`/`KEY_BINDINGS` `flatMap`/`filter` and the
+  six `new Set` vocabularies; detection.js's probe tables; media.js's
+  sync-event Set; page.js's TLD Set pair; shell.js's `PANEL_SECTIONS.map`;
+  panel.js's `TAB_NAV_KEYS` Set.
+- **Pooled / interaction-rate allocation contracts**: `replaceChildren()` at
+  every pooled clear (panel text rows, toast icon/action rows, history
+  list); panel `#sections`/`#controls` Maps; the stepper
+  `while (remainder >= 1)`/`<= -1` remainder walk; the positional History
+  reconcile `while (cards.length > entries.length)`; dom's `.find` rollback
+  dedupe (measured right shape at the real size-2 mount rollback — the
+  `WeakMap<el, Set>` twin only wins at sizes no manager reaches);
+  toast's per-show action `for-of`; filter's `presetMatches` index loop over
+  literal `Object.entries`/`.every` (the in-file ban: neither may allocate
+  on the preset select); store's `split(".")` walkers + `Object.entries`
+  copy-on-write; page's `DomainKeyCache` eviction; mount's two
+  viewport-fit `replace` regexes.
+- **Measured ingest / render path**: `forgevtt.js`'s `normalizeText().split`,
+  the block split, the settings-token `split(/\s+/)`, and the
+  `decodeCueText` replace chain (the V8 ingest re-price kept the manual
+  scanners and the `indexOf` pre-guard; the split/replace forms are the
+  parse's own line/text structure, not a replaceable operator);
+  `subtitles.js`'s render crank is the dirty-checked pooled slot walk with
+  no per-slot allocation, `#applyBase` is the recorded tie-by-end comparator
+  decline (the packed key cannot express a second sort key), and
+  `#nameFromUrl`'s `pathname.split("/")` is per-load.
+- **Engine-owned hot planes**: forge's per-instance `Map`/`Set`
+  (pointer/key-session/pool state at press rate), page's `#pipes`/`#pending`
+  pipe-state Maps (bridge message rate), runtime's rest-param /
+  `fn(...pendingArgs)` / AbortSignal spreads and the `runSteps`/`Scope`
+  boot-teardown walks, kernel's registry Map + the debug log's truthiness
+  `filter`/`join` (one string at boot).
+- **Recursion**: `page.js` `isOwnFrame`'s inner `scan(doc, depth)` is
+  depth-capped at 4 and only descends while layers stay same-origin-readable
+  (a cross-origin `contentDocument` catch ends the subtree), fronted by the
+  O(1) `iframeRegistry.read(source)` short-circuit — the recorded
+  vouch-posture shape, boot/message-rate, no native replacement exists for a
+  bounded cross-realm walk.
+
+Disposition: no src change earned adoption — every hidden walk is already a
+native operator, a landed adoption, a module-init derived table, a pooled
+allocation contract, or a recorded rate-bounded decline; the Native-first
+bar is audit-clean at this HEAD, and the `isOwnFrame` recursion is the one
+hidden-loop site the earlier catalogs never named. Battery receipt: one green
+full-battery run (296 rows, 0 skipped) on the unchanged tree per the
+record-only convention.
