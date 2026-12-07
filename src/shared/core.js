@@ -28,12 +28,12 @@ export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 export const TUNING = {
   gestures: {
     /** Hold-to-speed-up: press must stay still and last this long. */
-    holdTimeoutMs: 300,
+    holdTimeoutMs: 250,
     holdCancelMovePx: 10,
     doubleTapWindowMs: 300,
     /** Swipe-exit hot zones as a viewport fraction. */
     edgeZoneRatio: 0.15,
-    scrollStartPx: 15,
+    scrollStartPx: 8,
     axisDominanceRatio: 2,
     pinchMinDistancePx: 50,
     pinchScaleThreshold: 0.2,
