@@ -3912,8 +3912,7 @@ stop at the first failure:
    why-docstring: a red row is answered by updating the gate's expect **and**
    the AGENTS.md census in the same commit, with the change's why — never by
    bumping the number alone. The error-path A→Z sweep classified every
-   throw/catch under comment-stripped src (5 throws, 34 catches; 33 since
-   the entry skip probe went throw-free) into
+   throw/catch under comment-stripped src (5 throws, 34 catches) into
    eight named classes, each with its why: **throw-through** (media's
    PiP rethrow non-benign after the AbortError/NotAllowedError filter —
    its one caller presents the failure; media.play's non-benign arm moved

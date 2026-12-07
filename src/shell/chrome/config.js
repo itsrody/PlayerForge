@@ -70,6 +70,13 @@ export const SETTINGS_SCHEMA = [
   },
   ...GESTURE_TOGGLES,
   {
+    key: "gestures.haptics",
+    type: "bool",
+    label: "Haptic Feedback",
+    default: true,
+    group: "Features"
+  },
+  {
     key: SETTING_KEYS.edgeToEdge,
     type: "bool",
     label: "Edge-to-edge Fullscreen",

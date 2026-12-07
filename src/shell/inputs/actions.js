@@ -1,4 +1,5 @@
 import { getSetting, onSettingsChanged, SETTING_KEYS } from "../chrome/config.js";
+import { gestureHaptic } from "../chrome/haptics.js";
 import { TUNING, clamp, formatTime, EASE_SNAPPY_CURVE, EASE_SNAPPY_MS } from "../../shared/core.js";
 import { fs, subscribeFullscreen } from "../../shared/dom.js";
 import { GESTURE_EVENTS, GESTURES, GESTURE_IDS } from "../../kernel/contract.js";
@@ -436,6 +437,7 @@ class ScrubSession {
       this.#fastGain = fastCeiling / width;
       this.#sensitivity = SCRUB_SENSITIVITY;
       this.#momentum = 0;
+      gestureHaptic("scrub");
       // Session-start hygiene: the previous stroke's commit backlog and toast
       // cadence must not read into this one - #pendingDelta would otherwise
       // seek off an unexpected offset, and #lastToastAt could swallow the
@@ -915,6 +917,7 @@ class ShellActions {
     const speed = HOLD_SPEED;
     this.#savedRate = shell.playbackRate;
     shell.media.beginBoost(speed);
+    gestureHaptic("hold");
     shell.toast({ icon: "right-arrows", text: `${speed}x`, group: "hold" });
   }
 
@@ -968,6 +971,7 @@ class ShellActions {
 
   #swipeStart(detail) {
     if (directionOf(detail, SWIPE_DIRECTIONS) === "down") {
+      gestureHaptic("swipe");
       this.#shell.toast({
         icon: "fs-exiting",
         text: "Exiting Fullscreen",
@@ -1001,8 +1005,10 @@ class ShellActions {
     }
     const zone = zoneOf(detail);
     if (zone === "left-edge" || zone === "right-edge") {
+      gestureHaptic("dbltap");
       this.#skip(zone === "left-edge" ? "left" : "right");
     } else if (zone === "screen") {
+      gestureHaptic("dbltap");
       this.#shell.media.togglePlay();
     }
   }
@@ -1056,10 +1062,12 @@ class ShellActions {
     const direction = directionOf(detail, PINCH_DIRECTIONS);
     if (direction === "out") {
       if (!this.#view.fillActive && this.#view.beginFill(shell.video, shell.referenceBox)) {
+        gestureHaptic("pinch");
         shell.toastFlash("fill-aspect", "Fill Mode", "pinch");
       }
     } else if (direction === "in") {
       if (this.#view.fillActive) {
+        gestureHaptic("pinch");
         this.#view.exitFill(true);
       }
     }

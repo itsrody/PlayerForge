@@ -13,8 +13,8 @@
  *                          every layer derives from. Each family id maps to its
  *                          semantic event, its configs-doc setting gate, and its
  *                          settings-panel label - so input bindings, the
- *                          settings schema and the pointer-intent list all
- *                          reference one key instead of
+ *                          settings schema, the haptic gate, and the pointer-intent
+ *                          list all reference one key instead of
  *                          re-spelling the strings.
  *   - GESTURE_ACTIONS    - the one-shot action handles the framework may emit
  *                          onto a shell host (the GM reset commands included).

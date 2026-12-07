@@ -144,8 +144,8 @@ const ROWS = [
   {
     name: "bare catch blocks",
     pattern: "catch {}",
-    expect: 7,
-    why: "the verified-empty-catch belt: each one swallows a named-throwaway failure on purpose (the two forge pointer-capture lift races, the ui icon parse belt, the media session release/metadata writes, the shell section-destroy loop, the subtitle percent-decode display-name belt - decodeURIComponent throws URIError on a bare-% served pathname segment, and the raw segment is the fine fallback for a display NAME) - a new bare catch needs its own named why in the record. The entry ad-host skip probe left this belt: its only throw source was the cross-origin `window.top.location` read, and the top host now comes from `location.ancestorOrigins`, so the skip abstains by a plain return instead of by an empty catch"
+    expect: 8,
+    why: "the verified-empty-catch belt: each one swallows a named-throwaway failure on purpose (the two forge pointer-capture lift races, the ui icon parse belt, the media session release/metadata writes, the shell section-destroy loop, the subtitle percent-decode display-name belt - decodeURIComponent throws URIError on a bare-% served pathname segment, and the raw segment is the fine fallback for a display NAME, and the haptics vibrate belt - navigator.vibrate is best-effort and a host that rejects the call must not break a gesture) - a new bare catch needs its own named why in the record. The entry ad-host skip probe left this belt: its only throw source was the cross-origin `window.top.location` read, and the top host now comes from `location.ancestorOrigins`, so the skip abstains by a plain return instead of by an empty catch"
   },
   {
     name: "RegExp.escape build sites",
