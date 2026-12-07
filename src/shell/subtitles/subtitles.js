@@ -235,6 +235,19 @@ export class ForgeTrack {
   #liveTransform = false;
   #lastTransform = "";
   #lastObjectFit = "";
+  /** Computed `objectFit` read via getComputedStyle - cached across
+   *  invalidation cycles. Scroll, fullscreen flips, orientation and
+   *  ResizeObserver ticks never change computed object-fit, so re-reading it
+   *  on every scroll-driven derive is pure layout waste. Invalidated only
+   *  when the inline object-fit style changes (#currentPicture) or on first
+   *  derive. */
+  #computedObjectFit = null;
+  #computedObjectFitValid = false;
+  /** rAF handle for deferring ReferenceBox-driven derives. Scroll events can
+   *  fire at display rate during momentum scroll; coalescing them to one
+   *  derive per frame avoids layout thrashing on the geometry read path.
+   *  Cancelled on dispose. */
+  #pictureInvalidateId = 0;
   /** The crank handle shape bound at construction so destroy cancels one
    *  pending frame deterministically. The callback receives the presented
    *  frame's metadata: mediaTime IS the timeline the cue relation means. */
@@ -292,9 +305,21 @@ export class ForgeTrack {
     // resizing the element inside a constant container) and its intrinsic
     // size (the media element's own resize signal + the first metadata
     // moment the picture math can finally see an aspect).
+    // ReferenceBox ticks (scroll, fullscreen flip, orientation, ResizeObserver)
+    // can fire at display rate during momentum scroll. Deferring the derive to
+    // the next frame coalesces scroll storms into one geometry read per frame
+    // instead of one per scroll event. During playback the rVFC crank already
+    // calls #schedule() per presented frame; during pause this rAF is the only
+    // path, so a scroll storm still derives at most once per frame. Cancelled
+    // on dispose via #scope.
     reference?.subscribe(() => {
       this.#pictureDirty = true;
-      this.#schedule();
+      if (!this.#pictureInvalidateId && !this.#scope.disposed) {
+        this.#pictureInvalidateId = requestAnimationFrame(() => {
+          this.#pictureInvalidateId = 0;
+          this.#schedule();
+        });
+      }
     }, { signal: this.#scope.signal });
     const videoRo = new ResizeObserver(() => {
       this.#pictureDirty = true;
@@ -302,6 +327,15 @@ export class ForgeTrack {
     });
     videoRo.observe(video);
     this.#scope.defer(() => videoRo.disconnect());
+    // Cancel any deferred picture derivation so the callback never runs
+    // against a torn-down shell. #schedule() itself guards on #scope.disposed
+    // as a belt, but cancelling the rAF avoids the call entirely.
+    this.#scope.defer(() => {
+      if (this.#pictureInvalidateId) {
+        cancelAnimationFrame(this.#pictureInvalidateId);
+        this.#pictureInvalidateId = 0;
+      }
+    });
     video.addEventListener("resize", () => {
       this.#pictureDirty = true;
       this.#schedule();
@@ -484,6 +518,8 @@ export class ForgeTrack {
       if (live || this.#liveTransform || transform !== this.#lastTransform
         || fit !== this.#lastObjectFit) {
         this.#pictureDirty = true;
+        // Inline object-fit changed - the computed value may have changed too.
+        this.#computedObjectFitValid = false;
       }
       this.#liveTransform = live;
       this.#lastTransform = transform;
@@ -628,7 +664,15 @@ export class ForgeTrack {
       // the honest default).
       const boxAspect = vBox.width / vBox.height;
       const vidAspect = vw / vh;
-      const fit = getComputedStyle(video).objectFit || "contain";
+      // Cached computed object-fit: scroll/fullscreen/orientation/ResizeObserver
+      // ticks never change it, so only re-read via getComputedStyle when the
+      // inline style changed (#currentPicture invalidates the cache).
+      let fit = this.#computedObjectFit;
+      if (!this.#computedObjectFitValid) {
+        fit = getComputedStyle(video).objectFit || "contain";
+        this.#computedObjectFit = fit;
+        this.#computedObjectFitValid = true;
+      }
       if (fit === "contain" || fit === "scale-down") {
         if (boxAspect > vidAspect) {
           width = height * vidAspect;
