@@ -12,17 +12,17 @@ history that explains why those conventions exist.
 ## 1. What PlayerForge is
 
 A Userscript-exclusive HTML5 video player enhancer for **Chromium 158+
-browsers with userscript-manager support** on both platforms — the product
-target is any Chromium browser whose extension surface allows a userscript
-manager on desktop and Android; **Brave** is the browser that does so today
-and the release is validated against it:
+browsers with userscript-manager support** (desktop, and Android browsers
+with extensions support).
 
-- **Brave desktop** (macOS/Windows/Linux), **Brave for Android** — the
-  current shipping target
-- **Chromium 158+** platform floor (`chrome158` esbuild target); **Google
-  Chrome** is the Chromium baseline the check tool's browser gate runs, so
-  the shared engine is proved on the reference implementation
-- **Violentmonkey 2.50+ (MV3)** manager
+- **Platform floor:** Chromium 158+ (`chrome158` esbuild target), macOS /
+  Windows / Linux, and Android (where the browser provides an extensions
+  surface — not all Chromium-based Android browsers do)
+- **Userscript manager:** Violentmonkey 2.50+ (MV3), with "Allow User
+  Scripts" enabled
+- **Validation baseline:** the automated battery runs on Google Chrome
+  (Chromium reference engine); the product targets any Chromium 158+ browser
+  that supports userscript managers on the platform
 - This branch (`chromium`, forked from the Firefox-161 head that shipped
   until Dec 2026) retargets the engine, not the architecture: same 23 modules,
   same planes, same conventions. The Chromium deltas are premise-level and
@@ -3786,7 +3786,7 @@ stub rows green.
    nothing below the floor, no polyfill arms. `esbuild.config.mjs`'s
    `target: ["chrome158"]` is the build-side half of the same number, and
    the browser gate runs that artifact on the installed Google Chrome
-   (Chromium 158 engine — the baseline every Chromium browser derives from).
+   (the Chromium reference engine used as the validation baseline).
 10. **Version is derived** (esbuild reads package.json). Header updates are
    interventions, not edits.
 

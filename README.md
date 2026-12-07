@@ -2,8 +2,8 @@
 
 A userscript that upgrades HTML5 video players on the web — gestures, hotkeys,
 resume, subtitles, color filters — for **Chromium 158+ browsers with
-userscript-manager support** (Brave on desktop and Android today; Google
-Chrome is the Chromium baseline the test battery runs).
+userscript-manager support** (desktop, and Android browsers with extensions
+support).
 
 PlayerForge attaches to recognized self-hostable player SDKs — JW Player,
 Video.js, Plyr, ArtPlayer, DPlayer, and more. A bare `<video>` with no SDK
@@ -13,14 +13,11 @@ excluded.
 
 ## Requirements
 
-- **A Chromium 158+ browser that supports extensions** — the engine floor is
-  Chromium 158 (macOS / Windows / Linux, and Android where the browser ships
-  an extensions/userscript surface)
-- **Brave 158 or newer on desktop and Android is the current target** — the
-  release is built and validated against Brave, whose engine is Chromium
-- **Google Chrome is the baseline the automated battery runs** — every
-  Chromium-based browser shares this engine, so the gate proves the product
-  on the reference implementation
+- **A Chromium 158+ browser (desktop) with userscript-manager support** —
+  the engine floor is Chromium 158 (macOS / Windows / Linux)
+- **A Chromium 158+ Android browser with extensions support**, plus a
+  userscript manager (not all Chromium-based Android browsers support
+  extensions)
 - **Violentmonkey 2.50 or newer** as the userscript manager, with its MV3
   **"Allow User Scripts"** switch enabled (the browser's extensions page →
   Violentmonkey → Details → enable *Allow User Scripts*, then reload the tab).
