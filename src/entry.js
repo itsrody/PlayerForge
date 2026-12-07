@@ -68,6 +68,24 @@ function isAdHost(hostname) {
   return AD_HOST_RE.test(hostname);
 }
 
+/**
+ * Extract the hostname from a serialized origin string returned by
+ * `location.ancestorOrigins`. Origins serialize as `scheme://host:port`
+ * (or `"null"` for opaque origins). The ad-host vocabulary is all ASCII
+ * and `ancestorOrigins` returns ASCII (IDN is punycode), so string
+ * extraction is safe and avoids a `URL` object allocation on the bootstrap
+ * path. `"null"` and empty entries abstain with `""` — no ad host spells it.
+ */
+function topHostFromOrigin(origin) {
+  if (!origin || origin === "null") {
+    return "";
+  }
+  const afterScheme = origin.includes("://")
+    ? origin.slice(origin.indexOf("://") + 3)
+    : origin;
+  return afterScheme.split(/[/?#:]/)[0];
+}
+
 function shouldSkipUrl() {
   const href = location.href;
   if (href === "about:blank" || href.startsWith("data:")) {
@@ -99,12 +117,13 @@ function shouldSkipUrl() {
   // entry-anchor-opaque.mjs (+ the sandbox-effectiveness control).
   // TOP only, not any ancestor: the skip is about whose page this is, and a
   // mid-frame's host is already answered by its own realm's own-host leg.
-  // `URL.parse` is the null-returning one-call parse; an opaque "null" or
-  // empty entry extracts `""`, which no ad host spells, so that leg
-  // abstains instead of refusing.
+  // `topHostFromOrigin` extracts the hostname from the serialized origin with
+  // string ops - no `URL` object allocation on the bootstrap path - and an
+  // opaque "null" or empty entry extracts `""`, which no ad host spells,
+  // so that leg abstains instead of refusing.
   const ancestors = location.ancestorOrigins;
   if (ancestors.length) {
-    const topHost = URL.parse(ancestors[ancestors.length - 1])?.hostname ?? "";
+    const topHost = topHostFromOrigin(ancestors[ancestors.length - 1]);
     if (isAdHost(topHost)) {
       return true;
     }
