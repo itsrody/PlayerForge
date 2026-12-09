@@ -1,6 +1,6 @@
 ---
 name: firefox
-description: Expert knowledge of the Gecko engine and the Firefox browser on desktop and Android, current through Firefox 162 (stable, released December 8, 2026). Use when a task involves Firefox-specific behavior, Gecko internals (SpiderMonkey, Stylo, WebRender, Necko, Fission, XPCOM), engine-native ("C++") operators and measured Web API costs, a Firefox release or version timeline, ESR support floors, Firefox desktop or Android settings, profiles, about:config prefs, enterprise policies, add-ons/WebExtensions, DevTools, WebDriver/Marionette/BiDi, or debugging a site, userscript, extension, or app that must work on Firefox 161/162+.
+description: Expert knowledge of the Gecko engine and the Firefox browser on desktop and Android, current through Firefox 162 (stable, released December 8, 2026). Use when a task involves Firefox-specific behavior, Gecko internals (SpiderMonkey, Stylo, WebRender, Necko, Fission, XPCOM), engine-native ("C++") operators and measured Web API costs, a Firefox release or version timeline, ESR support floors, Firefox desktop or Android settings, profiles, about:config prefs, enterprise policies, add-ons/WebExtensions, userscripts and the Violentmonkey/Tampermonkey/Greasemonkey `GM_*`/`GM.*` APIs, DevTools, WebDriver/Marionette/BiDi, or debugging a site, userscript, extension, or app that must work on Firefox 161/162+.
 ---
 
 # Firefox and Gecko
@@ -76,6 +76,7 @@ Full receipts and bug numbers: [release-162](references/release-162.md).
 | Firefox 161/162/163 deltas, exact APIs, experimental flags, enterprise fixes | [release-162](references/release-162.md) |
 | Web API support by version (JS, DOM/components, media, networking, security, CSS-in-JS, WebGPU), prefs, feature tests | [apis](references/apis.md) |
 | Engine-native ("C++") operators: native builtins, DOM/CSS operators, measured 162 costs and ratios, pitfalls, probe recipe | [native-operators](references/native-operators.md) |
+| Userscripts: metadata block, `@match`/`@grant`/`@run-at`/`@inject-into`, sandbox and `unsafeWindow`, `GM_*` vs `GM.*`, VM/TM/GM4 differences, Xray sharing, debugging | [userscripts](references/userscripts.md) |
 | Version timeline, release dates, ESR schedule, support floors, feature-by-version index | [versions](references/versions.md) |
 
 ## Non-negotiable Firefox facts
@@ -131,6 +132,14 @@ Full receipts and bug numbers: [release-162](references/release-162.md).
     index loop), and fresh selector strings (~10× a cached one). Measure the
     ratio before rewriting a loop; numbers are in
     [native-operators](references/native-operators.md).
+12. **Userscripts are manager-defined, not Firefox-defined.** `GM_*`/`GM.*`,
+    the sandbox, `unsafeWindow`, and `@inject-into` come from Violentmonkey,
+    Tampermonkey, or Greasemonkey, and they differ. In VM: **no `@grant` at
+    all means a sandboxed minimal API** (`GM_info`, `GM.info`,
+    `unsafeWindow`) since 2.32.0, `@grant none` disables the sandbox, `GM_*`
+    is sync-style while `GM.*` is the async alias, and `@match` **ignores
+    query string and hash**. Name the manager and version before answering;
+    details in [userscripts](references/userscripts.md).
 
 ## Debugging playbook
 
@@ -138,7 +147,7 @@ Full receipts and bug numbers: [release-162](references/release-162.md).
 | --- | --- |
 | Site renders/behaves differently only in Firefox | `about:support` (graphics, compositor, WebRender), then Web Console + Responsive Design Mode; check CSS support on MDN BCD |
 | Performance / jank / memory | DevTools Performance, `about:profiling`, `about:processes`, `about:memory`, `about:networking` |
-| Extension/userscript misbehaves | `about:debugging#/runtime/this-firefox`, `about:addons`, Browser Console (`Ctrl/Cmd+Shift+J`), check MV2/MV3 and host permissions |
+| Extension/userscript misbehaves | `about:debugging#/runtime/this-firefox`, `about:addons`, Browser Console (`Ctrl/Cmd+Shift+J`), check MV2/MV3 and host permissions; for userscript semantics see [userscripts](references/userscripts.md) |
 | Settings/feature forced by an org | `about:policies` (active policy), `policies.json`, registry/plist/`/etc/firefox/policies` |
 | Networking / HTTP/3 / DoH / proxy | `about:networking#dns`, `#http3`, `#logging`, `about:config` `network.*` |
 | WebRTC / media | `about:webrtc`, `about:media`, `media.*` prefs |
@@ -170,6 +179,13 @@ Primary sources, in order:
 4. `https://www.firefox.com/en-US/firefox/android/<ver>.0/releasenotes/`
 5. `https://firefox-admin-docs.mozilla.org/release-notes/version/firefox-<ver>/`
 6. `https://whattrainisitnow.com/calendar/` and `/release/?version=esr`
+7. Userscript managers (re-verify before answering manager-specific
+   questions): `https://violentmonkey.github.io/api/metadata-block/`,
+   `/api/matching/`, `/api/privileged-apis/`, VM releases on GitHub,
+   `https://www.tampermonkey.net/documentation.php` + changelog,
+   `https://github.com/greasemonkey/greasemonkey` (tags = releases).
+8. MDN cross-compartment pages for `wrappedJSObject`/`exportFunction`/
+   `cloneInto`: `/Mozilla/Add-ons/WebExtensions/Sharing_objects_with_page_scripts`.
 
 Update the version table, add a `release-<ver>` section, fix any
 version-indexed claims, and refresh the API rows you rely on in

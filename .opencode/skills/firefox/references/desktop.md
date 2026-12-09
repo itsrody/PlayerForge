@@ -137,6 +137,11 @@ Covers Firefox on Windows, macOS, and Linux. Android is in
   "Report" surfaces.
 - Themes: full themes (legacy XUL themes are gone), static/ dynamic
   WebExtension themes; `browser.theme.*`.
+- **Userscripts** are not a platform feature: Violentmonkey (MV2, AMO),
+  Tampermonkey (classic on AMO, BETA as a direct XPI), or Greasemonkey 4
+  inject script text and provide `GM_*`/`GM.*` APIs. Semantics (sandbox,
+  `@grant`, `@match`, `@inject-into`) come from the manager, not Firefox —
+  see [userscripts](userscripts.md).
 
 ## DevTools
 

@@ -64,7 +64,9 @@ Enterprise policies are far narrower on Android than desktop; do not assume
 - APIs are a **subset** of desktop WebExtensions. Mobile-hostile or
   desktop-only APIs (some `downloads`, `browserData`, sidebar, etc.) may be
   missing. Check MDN compatibility tables. Userscripts (Tampermonkey,
-  Violentmonkey) can run on Android where the manager supports it.
+  Violentmonkey) can run on Android where the manager supports it; the
+  manager's own API surface and install route differ — see
+  [userscripts](userscripts.md).
 - Firefox **MV2 and MV3** both work; signing rules are the same as desktop.
 
 ## Debugging

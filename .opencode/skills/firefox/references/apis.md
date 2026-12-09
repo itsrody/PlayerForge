@@ -236,8 +236,12 @@ its platform assumptions (BCD-verified, 2026-12-09):
 | Anchor positioning | `anchor-name` 147, `position-anchor` 151 |
 | Scroll-driven animations | 159 |
 
-## Refreshing this map
+Userscript managers add a non-platform API layer on top of these versions
+(`GM_*`/`GM.*`, `unsafeWindow`, cross-compartment sharing). Those APIs are
+manager-defined and version with the manager, not with Firefox — see
+[userscripts](userscripts.md).
 
+## Refreshing this map
 1. BCD raw JSON per interface:
    `https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/<Interface>.json`
    (and `javascript/builtins/<Name>.json`, `css/properties/<prop>.json`).

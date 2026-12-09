@@ -213,7 +213,10 @@ Version-indexed JS facts:
 - **Sandboxing** is per-process (see above). `about:support` reports it.
 - **Add-on security**: extensions are signed by AMO by default;
   `xpinstall.signatures.required` can be disabled on ESR/Nightly/Developer
-  Edition, not on release. MV2 and MV3 are both supported.
+  Edition, not on release. MV2 and MV3 are both supported. Userscript
+  managers are ordinary MV2 extensions that inject script text and expose
+  `GM_*` APIs across the compartment boundary (Xray vision applies unless the
+  script opts into the page realm) — see [userscripts](userscripts.md).
 
 ## Prefs, profiles, and configuration internals
 
