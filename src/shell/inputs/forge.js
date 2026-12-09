@@ -289,13 +289,13 @@ class ScrubStroke {
     let totalStep = 0;
     let totalStepY = 0;
     // getCoalescedEvents (Chromium 58) and getPredictedEvents (Chromium
-    // 92; Firefox ships the pair on its 161 page surface, verified live -
+    // 92; Firefox ships the pair on its 162 page surface, verified live -
     // about:blank's reduced interface hides it, no abs arms anywhere) are
     // floor-guaranteed, and even constructed/synthetic PointerEvents carry
     // the interface methods returning empty lists - so the old API-absent
     // arms were unreachable; an empty list lands in the same loop below.
     //
-    // Stream floor: pointerrawupdate is also live on the 161 floor and was
+    // Stream floor: pointerrawupdate is also live on the 162 floor and was
     // probed over real driver strokes - 1:1 with pointermove, no denser a
     // sample stream - and non-cancelable besides. A second subscription
     // would feed the wash identical counts, while the committed seek stays
@@ -710,7 +710,7 @@ class KeyHoldSession {
  * eligibility, pointer tracking, the shared session-latch flag, and the
  * click/dblclick suppression decisions.
  *
- * Floor-native: Firefox 161 (this branch's floor, the check gate's engine).
+ * Floor-native: Firefox 162 (this branch's floor, the check gate's engine).
  * One AbortSignal owns the entire listener
  * lifetime (destroy() === scope.abort()), all pointer listeners are passive,
  * scrub sampling consumes getCoalescedEvents(), and fullscreen truth is the
@@ -935,7 +935,7 @@ export class InputForge {
     // A window blur or a hidden tab can each swallow the matching Space keyup
     // and/or pointerup; end every live session through the normal release
     // paths so no rate/scrub/hold stays latched. (The former Page Lifecycle
-    // freeze interrupt retired by probe: Firefox 159 and 161 expose freeze in no
+    // freeze interrupt retired by probe: Firefox 159, 161, and 162 expose freeze in no
     // realm, and visibilitychange-hidden precedes every real suspension
     // shape, so the swallow classes stay covered.)
     const interrupt = () => this.#releaseSessions();

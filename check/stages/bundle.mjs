@@ -163,6 +163,44 @@ export async function run() {
     });
   }
 
+  // HUD ink law (AGENTS.md §6) is prose the manual design sweeps used to
+  // re-derive: R1 (zero backdrop-filter surfaces - the glass era's per-frame
+  // blur is why ink won), the single sanctioned linear-gradient (the R4
+  // scroll-edge band, and nothing else), and zero box-shadow (the rim/shadow
+  // era retired). Pin them on the shipped artifact so an accidental blur
+  // layer, a second gradient, or a returning shadow turns red instead of
+  // awaiting a human sweep. The container pockets ship as a JS template
+  // string in mount.js (not the css companion), so the corpus carries both;
+  // mount.js is comment-stripped so its own docstrings cannot false-count.
+  let pocket = "";
+  try {
+    pocket = stripComments(readFileSync(join(HERE, "src/shell/chrome/mount.js"), "utf8"));
+  } catch {
+    pocket = "";
+  }
+  const inkCorpus = sheet + "\n" + pocket;
+  const backdropCount = (inkCorpus.match(/backdrop-filter/g) ?? []).length;
+  const gradientCount = (inkCorpus.match(/linear-gradient\(/g) ?? []).length;
+  const shadowCount = (inkCorpus.match(/box-shadow/g) ?? []).length;
+  if (backdropCount !== 0) {
+    fails.push({
+      name: "HUD ink law R1",
+      note: `backdrop-filter surfaces=${backdropCount} - the HUD paints opaque ink; a blur layer is a redesign decision with its own justification`
+    });
+  }
+  if (gradientCount !== 1) {
+    fails.push({
+      name: "HUD ink law R4",
+      note: `linear-gradient count=${gradientCount} - the scroll-edge band is the one sanctioned gradient; any other gradient (or none) is a redesign term`
+    });
+  }
+  if (shadowCount !== 0) {
+    fails.push({
+      name: "HUD ink law",
+      note: `box-shadow surfaces=${shadowCount} - the rim/shadow era retired; the HUD has zero shadow layers`
+    });
+  }
+
   if (fails.length > 0) {
     return { rows: [...rows, ...fails.map((f) => ({ name: f.name, status: "fail", note: f.note, ms: null }))], ok: false };
   }

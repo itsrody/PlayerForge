@@ -274,7 +274,7 @@ class RemovalWatch {
   /**
    * Record-shape freedom: every decision re-derives from live DOM state and
    * never reads the queued records, so a host's state-preserving move
-   * (`Element.moveBefore`, live on the 161 floor in both its Element and
+   * (`Element.moveBefore`, live on the 162 floor in both its Element and
    * Document forms) lands as the same removed/added records a remove+insert
    * produces - the queued "removal" reads a video that is still connected,
    * the pending grace is cancelled, and the parent-equality check below
@@ -373,7 +373,7 @@ export class Kernel {
   #onPageShow = (event) => {
     // bfcache restores report persisted. The discarded-page arm
     // (`document.wasDiscarded`) is Chromium vocabulary retired here by probe:
-    // Firefox 159 and 161 expose no wasDiscarded property in any realm, and even a
+    // Firefox 159, 161, and 162 expose no wasDiscarded property in any realm, and even a
     // Chromium discard-restore is a reload (a fresh realm re-runs this script
     // and boots a fresh kernel), so there is no resurrected-realm shape to
     // reconcile. A restored document whose shell video went detached during

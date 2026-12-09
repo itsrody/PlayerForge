@@ -2,7 +2,7 @@
   "name": "playerforge",
   "version": "2.0.1",
   "private": true,
-  "description": "native Firefox 161+ (desktop and Android) / Violentmonkey 2.50+ (MV2) exclusive HTML5 video player enhancer with gestures, hotkeys, progress resume, subtitles, color filters, and an extensible shell surface",
+  "description": "native Firefox 162+ (desktop and Android) / Violentmonkey 2.50+ (MV2) exclusive HTML5 video player enhancer with gestures, hotkeys, progress resume, subtitles, color filters, and an extensible shell surface",
   "license": "MIT",
   "type": "module",
   "repository": {

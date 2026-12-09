@@ -9,7 +9,7 @@
  *
  * The scheduler façade is single-backend: it composes the platform's own
  * primitives (scheduler.postTask / scheduler.yield, Chromium 95+/129+ and
- * present on the Firefox 161 floor - verified live, including dedicated
+ * present on the Firefox 162 floor - verified live, including dedicated
  * workers) and adds nothing else - no fallback arm, no
  * capability ladder. Behavioral parity is proven end-to-end via the check
  * harness (check/), not here.
@@ -42,7 +42,7 @@
  * duplicate the owner-signal abort choreography across the tree:
  *
  *   postTask(fn, { priority, delay, signal }) → { abort() }
- *     scheduler.postTask (shipped on every engine at the 161 floor)
+ *     scheduler.postTask (shipped on every engine at the 162 floor)
  *
  *   yield_() → Promise
  *     scheduler.yield (same surface; the one engine divergence is guarded
@@ -471,7 +471,7 @@ function error(channel, ...args) {
  *
  * The LoAF jank arm was retired as dead weight, probed live on the
  * shipping floor: Firefox exposes the entry type in neither realm -
- * page or worker - on both the 159 and the 161 floor, and the harness
+ * page or worker - on the 159, 161, and 162 floors, and the harness
  * realms ship no entries either, so the
  * supportedEntryTypes gate kept the diagnostic permanently unarmed
  * everywhere this userscript runs. Its console formatting (worst-few per

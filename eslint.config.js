@@ -168,7 +168,16 @@ export default [
       "no-void": "error",
       "no-with": "error",
       "no-shadow-restricted-names": "error",
-      "no-useless-assignment": "error"
+      "no-useless-assignment": "error",
+      // The tree's numeric guards all ride Number.isFinite / Number.isNaN (a
+      // double's finite test); the bare globals coerce their argument, so a
+      // value that is not already a number can slip a string/object through.
+      // The census's stamp/numeric gates depend on the strict form - restrict
+      // the coercing globals so a new call site cannot reintroduce the arm.
+      "no-restricted-globals": ["error",
+        { name: "isFinite", message: "Use Number.isFinite - the bare global coerces its argument." },
+        { name: "isNaN", message: "Use Number.isNaN - the bare global coerces its argument." }
+      ]
     }
   },
   {

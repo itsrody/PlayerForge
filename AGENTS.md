@@ -15,9 +15,9 @@ A Userscript-exclusive HTML5 video player enhancer for **native Firefox** on
 both platforms:
 
 - **Firefox desktop** (macOS/Windows/Linux), **Firefox for Android**
-- Firefox **161+** platform floor — the **latest stable** (currently **161.0.1**)
-  is the recommended and battery-tested engine, **Violentmonkey 2.50+ (MV2)**
-  manager
+- Firefox **162+** platform floor — also the **latest stable** (currently
+  **162.0**), the recommended and battery-tested engine — **Violentmonkey
+  2.50+ (MV2)** manager
 - Features: pointer/keyboard gestures, hotkeys, progress resume, watch
   history, subtitles (.srt/.vtt with per-cue placement, per-entry sync
   offset, URL/file restore), color filters with presets, fullscreen
@@ -283,7 +283,7 @@ iframes, same-origin and cross-origin:
   the realm (entry.js). The bfcache/freeze-recovery plane sweep (A→Z) probed
   the Page Lifecycle vocabulary on the floor: **Firefox exposes
   `freeze`/`resume` in no realm and has no `document.wasDiscarded`** on
-  either the 159 or the 161 floor — Chromium-only surfaces — so every arm
+  either the 159, 161, or 162 floor — Chromium-only surfaces — so every arm
   keyed to them retired: the kernel's
   `resume` reconciliation listener (its work was one duplicate of the
   pageshow reconcile), resume.js's `freeze` flush, forge.js's `freeze`
@@ -381,7 +381,7 @@ iframes, same-origin and cross-origin:
   fan-out definition the platform doesn't ship — `DebugRuntime` (the
   one debug flag, private to the instance; the LoAF arm retired — probed
   unreachable: Firefox exposes the entry type in no realm, page or worker,
-  on either the 159 or the 161 floor), logger facade.
+  on either the 159, 161, or 162 floor), logger facade.
   **Sweep #13 record (core + runtime A→Z, audit-clean; the sweep map
   closes).** core.js and runtime.js read front-to-back — the last pair
   without a series record. **core.js**: the zero-import leaf claim holds,
@@ -1058,8 +1058,11 @@ iframes, same-origin and cross-origin:
   a paused video resuming must not carry a stale boost), and
   `ViewershipTransform` (the fill-mode cover scale composed as one
   `scale(s)` — pinch-to-fill's transform, released on pinch-in or fullscreen
-  exit) — the one class allowed to write the video transform, exposed on
-  the shell as `shell.view`.
+  exit) — the class that owns the video's persistent fill transform, exposed
+  on the shell as `shell.view`. Transform writes split by owner, not by
+  class count: ViewershipTransform owns the persistent fill state, SwipeStroke
+  owns the transient drag-follow `translateY(base)` it restores at stroke end,
+  and TransformEase owns every eased commit and their supersession.
 
   **Sweep #11 record (inputs plane A→Z, audit-clean).** Both modules read
   front-to-back — the pair's first dedicated series pass — and the seam
@@ -1168,7 +1171,7 @@ iframes, same-origin and cross-origin:
   ease-out, endpoint pose identical, ink untouched (the redesign-verdict
   ledger's earlier
   "types with no CSS reader" record closed its adoption on reader-absence;
-  Firefox 161 ships both faces and the reader landed with the redesign
+  Firefox 162 ships both faces and the reader landed with the redesign
   decision — the un-typed `::view-transition-old/new(pf-panel)` pair stays
   as the fallback for any future untyped flip). The UA schedules
   each flip's update callback on its own clock, so both flips are
@@ -3541,16 +3544,20 @@ stub rows green.
    one callback swap, not a socket).
 7. **Imports:** one per realm-form, combined; `shared` below package imports;
    module files import only downward across planes (kernel → contract,
-   shell → shared/kernel-contract), never sideways into a sibling's consumer
-   (the import graph is enforced by the flaws gate's isolated import
-   smoke).
+   shell → shared/kernel-contract), never sideways into a sibling's consumer.
+   Two distinct flaws-gate rows hold this: the **import-direction** row ranks
+   every relative specifier against its importer's plane (shared 0 ≤ kernel 1
+   ≤ shell 2 ≤ entry 3) and fails any upward edge structurally, while the
+   isolated import smoke proves each module still evaluates (an edge that
+   resolves fine can still point the wrong way, so success alone is not
+   direction).
 8. **No comments in check/ code beyond the why-docstrings it already
    carries; `installGMRealm` must stay a single self-contained function**
    (it ships as an executeScript payload — no closure references).
-9. **ES target floor: Firefox 161.** `?.` chains, top-level field syntax,
+9. **ES target floor: Firefox 162.** `?.` chains, top-level field syntax,
    `data-transfer` file APIs, View Transitions, CloseWatcher — all in scope;
    nothing below the floor, no polyfill arms. `esbuild.config.mjs`'s
-   `target: ["firefox161"]` is the build-side half of the same number.
+   `target: ["firefox162"]` is the build-side half of the same number.
 10. **Version is derived** (esbuild reads package.json). Header updates are
    interventions, not edits.
 
@@ -3615,7 +3622,9 @@ readers exist only inside the `(pointer: coarse)` bottom-sheet block, with
 the var() fallbacks being exactly the spec-spelled `100vh`/`0px` neutrals
 the pinch-guard defers to. Ink law re-census: exactly one `linear-gradient`
 in the sheet (the R4 scroll-edge band), zero `backdrop-filter`/`box-shadow`
-(the two other grep hits are R1's own tombstone comments). The z doctrine
+(the two other grep hits are R1's own tombstone comments). Those three
+counts are now **bundle-gate rows** on the shipped artifact (§7), so the
+sweep's verdict is executable instead of a fresh human pass. The z doctrine
 tokens hold their declared order (`--pf-z-hud` 2 < `--pf-z-toast` 3 <
 `--pf-z-panel` 4) and the R5 radii chain its derived values (pill 999,
 lg 16 → md 12 → sm 8 → xs 5).
@@ -3626,7 +3635,11 @@ lg 16 → md 12 → sm 8 → xs 5).
 stop at the first failure:
 
 1. **syntax** — parse-only V8 check of every src module (parallel children).
-2. **flaws** — repo eslint + isolated module-import smoke per module.
+2. **flaws** — repo eslint + isolated module-import smoke per module + the
+   **import-direction** row: every relative specifier ranked against its
+   importer's plane (shared 0 ≤ kernel 1 ≤ shell 2 ≤ entry 3), any upward
+   edge fails — the isolated smoke proves a module evaluates, this proves the
+   edge points downward.
 3. **census** — the executable census: the recorded AGENTS.md counts
    (ten Fans, eleven Scope roots, the zero-timer pipeline, zero manual
    teardowns, the empty-catch belt, the wall-clock reads, the network
@@ -3681,9 +3694,15 @@ stop at the first failure:
    that shipped the two compound coarse-pointer media rows inert — the
    mobile coarse bottom-sheet block and the landscape coarse compact-panel
    block never applied, and the two calc infix glues inside the bottom-sheet
-   block died double-covered, dead rows owning the glued declarations.
+   block died double-covered, dead rows owning the glued declarations. The
+   **HUD ink-law rows** pin the §6 texture budget on the shipped artifact —
+   `dist/playerforge.css` plus the comment-stripped `mount.js` container
+   pockets — at `backdrop-filter` = 0 (R1: no blur surface), `linear-gradient(`
+   = 1 (R4: the scroll-edge band is the sole sanctioned gradient), and
+   `box-shadow` = 0 (the rim/shadow era retired); the manual design sweeps
+   that used to re-derive these turns now turn red on regression.
 5. **browser** — real browser + real bundle in a GM realm: **real native
-   Firefox 161** headless, driven by geckodriver (this branch's floor, not a
+   Firefox 162** headless, driven by geckodriver (this branch's floor, not a
    fork shim). Proves: boot, gesture contract, media semantics, resume,
    menus, GM env, frame scenarios, subtitle picture anchoring, edge
    robustness. ~2 min.
@@ -4476,7 +4495,10 @@ substitutions, with computed `17px` / `15px` values), Typed OM stays partial
 `CSSColorValue` absent), and the closed/pref-gated column stays closed
 (`corner-shape`, `interpolate-size`, `text-wrap-style: pretty`, `margin-trim`,
 `quotes: match-parent`, `text-autospace-size`, cross-document view
-transitions, and link `blocking` all false). The initially drafted
+transitions, and link `blocking` all false). *(Superseded on 162: `link
+blocking` left this column when the floor raised — see the Dec 9 2026
+floor-raise record; the date-stamped batch record above stays as measured
+on 161.)* The initially drafted
 zero-consumer census rows were reverted by user direction; the floor witness
 rows carry the verdicts instead. No `src` vocabulary moved; the battery
 grows 271 → 274 rows. Battery receipt: three consecutive all-green
@@ -4746,3 +4768,116 @@ number instead of a floor-plus-recommendation pair:
   no byte change on this floor (161's JS feature table adds nothing the
   bundle relies on). Battery receipt: three consecutive all-green
   full-battery runs on 161.0.1.
+
+**The ledger batch 1 — executable architecture/workflow/census gates (Nov 27
+2026, user direction "implement all four"; check + eslint + one src fix +
+docs; adoption landed).** The batch-1 review audited the architecture,
+workflow, and census planes against the tree (not a file-by-file pass) and
+found three claims that were prose-only and one naming inconsistency; each
+now has one owning executable surface or an honest wording.
+
+- **Import-direction gate (flaws stage).** `§5.7` claimed the import graph was
+  "enforced by the flaws gate's isolated import smoke," but that smoke only
+  proves a module *evaluates* — a sideways/upward edge that resolves fine
+  passed every gate (none existed today; the graph was clean). The flaws
+  stage now carries an **import-direction** row: every relative specifier is
+  resolved and its target ranked against the importer's plane (shared 0 ≤
+  kernel 1 ≤ shell 2 ≤ entry 3, unknown targets skipped), and any
+  higher-plane target fails. Because it needs parsed-enough source, it rides
+  `stripComments` so a docstring naming an import path never counts — the
+  same comment-stripped discipline as the census. Negative-tested live: a
+  deliberate `shared/core.js → shell/media.js` edge turns red with the plane
+  pair named.
+- **HUD ink-law rows (bundle stage).** §6's texture budget (R1 zero
+  `backdrop-filter`, exactly one sanctioned `linear-gradient` = the R4
+  scroll-edge band, zero `box-shadow`) was enforced only by manual design
+  sweeps; the census sees `.js` only and never the shipped CSS. The bundle
+  gate now pins all three counts on the shipped artifact —
+  `dist/playerforge.css` plus the comment-stripped `mount.js` container
+  pockets — so a returning blur layer, a second gradient, or a shadow turns
+  red. Green today at 0 / 1 / 0; negative-tested with one canary rule firing
+  all three rows.
+- **`Number.isFinite` convention (src + eslint).** `resume.js` carried the
+  only bare `isFinite(...)` among 10+ `Number.isFinite` sites (behaviorally
+  identical for `video.duration`, but a consistency defect lint could not
+  see). Fixed, and `no-restricted-globals` now blocks bare `isFinite`/`isNaN`
+  so the strict form is machine-held (bare `isNaN` count was already 0; the
+  tree's numeric guards are all finite tests over doubles).
+- **Transform-ownership wording (docs).** `§4`'s "the one class allowed to
+  write the video transform" overstated: `SwipeStroke.drag()` writes the
+  transient drag-follow directly while `ViewershipTransform` owns the
+  persistent fill state and `TransformEase` owns eased commits. The boundary
+  was already coherent (the swipe restore is superseded by the fs-exit ease
+  at stroke end), so this is a record reconciliation, not a code change.
+
+No counted census vocabulary moved (a new gate row and an eslint rule are not
+src patterns; the one src edit is a global→`Number.` method rename). Battery
+receipt: three consecutive all-green full-battery runs before commit.
+
+**The floor raise to Firefox 162 (Dec 9 2026, user direction "replace any
+floor reference in the repo with stable firefox release [currently 162]";
+docs + build target + floor-indexed comments + one gate row split).** The
+support floor moves from 161 to 162, the stable release shipping on every
+platform — so the policy surfaces finally say one number instead of a
+floor-plus-recommendation pair:
+
+- **Metadata and build target.** `package.json`'s `description` and its
+  `@description` twin in `esbuild.config.mjs`'s banner read `native Firefox
+  162+ (desktop and Android)`; `esbuild.config.mjs`'s
+  `target: ["firefox161"]` → `["firefox162"]`; README's Requirements names
+  162 as the supported floor and 162.0 as the latest stable the release is
+  built and validated against (its battery note reads the floor 162+); §1's
+  platform-floor line, §5.9's ES target floor (naming the build-side target),
+  and §7's browser-gate line ("real native Firefox 162 headless") follow.
+- **A real floor probe first** (`check/.tmp/floor162-probe.mjs`, uncommitted
+  per sweep convention; real Firefox 162.0 through geckodriver on a real http
+  fixture page — `about:blank`'s reduced interface hides the pointer pair,
+  forge.js's own recorded caveat). Re-witnessed on 162.0: LoAF absent in page
+  AND dedicated-worker realms; Page Lifecycle `freeze`/`resume` and
+  `document.wasDiscarded` absent; `oncuechange` and `VTTRegion` present;
+  `getCoalescedEvents`/`getPredictedEvents`/`pointerrawupdate`/
+  `checkVisibility`/`scrollend` present; `moveBefore` present in its Element
+  and Document forms; `requestVideoFrameCallback` present;
+  `scheduler.postTask` + `scheduler.yield` present in page and worker realms
+  (`TaskPriority` is not a global; the facade's string priorities are
+  unchanged); `text-wrap-style: balance`, `text-box-trim`/`text-box-edge`,
+  `scroll-snap-type`/`scroll-snap-align`, and the FF161 CSS surface
+  (`random()` basic/fixed/stepped plus both nested substitutions) all
+  supported; `document.startViewTransition`, `:active-view-transition`, and
+  `:active-view-transition-type(pf-panel-open)` live, with `types` a real
+  `ViewTransitionTypeSet` (not an Array; size 2; `has("pf-panel-open")`
+  true); `CloseWatcher` present; Typed OM still partial
+  (`CSSStyleValue.parse`/`CSSNumericValue`/`computedStyleMap`/
+  `attributeStyleMap`/`CSS.number` present, `CSSColorValue` absent);
+  `(fullscreen)` and `(display-mode: fullscreen)` both false, `(pointer:
+  fine)` true; `corner-shape`, `interpolate-size`, `text-wrap-style: pretty`,
+  `margin-trim`, `quotes: match-parent`, `text-autospace-size`, and
+  cross-document view transitions all still not shipped.
+- **One delta — `link blocking` opened.** `renderBlocking` (`"blocking" in
+  HTMLLinkElement.prototype`) was false on 161.0.1 and is true on 162.0, so
+  it left the closed-surface column. The `hotpaths` case keeps its
+  closed/pref-gated row on the seven CSS surfaces + cross-document
+  transitions and gains a positive row (`"Firefox 162 adaptation ledger: link
+  blocking ships (opened after the 161 floor)"`) pinning the new engine's
+  truth; its absence would mean the gate ran on a pre-162 engine. The
+  ledger's row names moved 161→162 — the rows describe the engine they run
+  on — while the FF161 adaptation batch record above stays date-stamped (with
+  its closed-column sentence marked superseded).
+- **Floor-indexed comment bumps (policy, not measurement).** src comments
+  that mean "the current floor" now index 162: `styles.css`
+  (text-wrap-style / text-box trim / scroll-snap "ships"), `panel.js`
+  (`:active-view-transition-type()`), `subtitles.js` (`132 <= 162` ×2),
+  `forge.js` (the getCoalescedEvents pair on the 162 page surface,
+  pointerrawupdate on the 162 floor, "Floor-native: Firefox 162"),
+  `runtime.js` (postTask/yield on the 162 floor ×2), `dom.js` (scrollend on
+  the 162 floor), `discovery.js` (checkVisibility on the 162 page surface),
+  `kernel.js` (moveBefore live on the 162 floor). Dated measurement pairs
+  were extended only where the probe re-witnessed them (freeze/resume/
+  `wasDiscarded`/LoAF → "159, 161, and 162"; VTTRegion → "present on 159,
+  161, and 162"); pure dated attributions ("measured on 159", the Firefox
+  160 shell-mount probe, the Nov 26 batch records) stay as date-stamped
+  truth. No counted census vocabulary moved (no new listener/observer/timer,
+  no `Date.now()` in src, no regex build site).
+- **Battery receipt:** three consecutive all-green full-battery runs
+  (284 rows each, 0 skipped; 115.8/116.9/116.1s), the first two with the new
+  row present and the last on the final tree.

@@ -499,7 +499,7 @@ export async function run({ session }) {
     );
   }
 
-  const ff161 = await session.eval(function main() {
+  const ff162 = await session.eval(function main() {
     const supports = {
       randomBasic: CSS.supports("width", "random(10px, 20px)"),
       randomFixed: CSS.supports("width", "random(fixed 0.5, 10px, 20px)"),
@@ -551,42 +551,51 @@ export async function run({ session }) {
     };
   }, null).then((value) => value, (err) => ({ failed: String(err) }));
 
-  if (ff161.failed) {
-    st("Firefox 161 adaptation ledger measurements run in the page realm", false, ff161.failed);
+  if (ff162.failed) {
+    st("Firefox 162 adaptation ledger measurements run in the page realm", false, ff162.failed);
   } else {
     st(
-      "Firefox 161 adaptation ledger: shipped CSS surfaces stay witnessable",
-      ff161.supports.randomBasic
-        && ff161.supports.randomFixed
-        && ff161.supports.randomStepped
-        && ff161.supports.nestedVarAttr
-        && ff161.supports.nestedEnvVar
-        && ff161.attrComputed === "17px"
-        && ff161.randomComputed === "15px",
-      JSON.stringify({ supports: ff161.supports, attrComputed: ff161.attrComputed, randomComputed: ff161.randomComputed })
+      "Firefox 162 adaptation ledger: shipped CSS surfaces stay witnessable",
+      ff162.supports.randomBasic
+        && ff162.supports.randomFixed
+        && ff162.supports.randomStepped
+        && ff162.supports.nestedVarAttr
+        && ff162.supports.nestedEnvVar
+        && ff162.attrComputed === "17px"
+        && ff162.randomComputed === "15px",
+      JSON.stringify({ supports: ff162.supports, attrComputed: ff162.attrComputed, randomComputed: ff162.randomComputed })
     );
     st(
-      "Firefox 161 adaptation ledger: CSS Typed OM stays partial (no color values)",
-      ff161.typed.styleValueParse
-        && ff161.typed.numericValue
-        && ff161.typed.computedStyleMap
-        && ff161.typed.attributeStyleMap
-        && ff161.typed.cssNumber
-        && ff161.typed.colorValueAbsent,
-      JSON.stringify(ff161.typed)
+      "Firefox 162 adaptation ledger: CSS Typed OM stays partial (no color values)",
+      ff162.typed.styleValueParse
+        && ff162.typed.numericValue
+        && ff162.typed.computedStyleMap
+        && ff162.typed.attributeStyleMap
+        && ff162.typed.cssNumber
+        && ff162.typed.colorValueAbsent,
+      JSON.stringify(ff162.typed)
     );
     st(
-      "Firefox 161 adaptation ledger: closed and pref-gated surfaces stay closed",
-      ff161.supports.cornerShapeSquircle === false
-        && ff161.supports.cornerShapeCircle === false
-        && ff161.supports.interpolateSize === false
-        && ff161.supports.textWrapPretty === false
-        && ff161.supports.marginTrim === false
-        && ff161.supports.quotesMatchParent === false
-        && ff161.supports.textAutospaceSize === false
-        && ff161.crossDocument === false
-        && ff161.renderBlocking === false,
-      JSON.stringify({ supports: ff161.supports, crossDocument: ff161.crossDocument, renderBlocking: ff161.renderBlocking })
+      "Firefox 162 adaptation ledger: closed and pref-gated surfaces stay closed",
+      ff162.supports.cornerShapeSquircle === false
+        && ff162.supports.cornerShapeCircle === false
+        && ff162.supports.interpolateSize === false
+        && ff162.supports.textWrapPretty === false
+        && ff162.supports.marginTrim === false
+        && ff162.supports.quotesMatchParent === false
+        && ff162.supports.textAutospaceSize === false
+        && ff162.crossDocument === false,
+      JSON.stringify({ supports: ff162.supports, crossDocument: ff162.crossDocument })
+    );
+    // link `blocking` sat in the 161 "closed surface" column (absent, measured
+    // false on 161.0.1). Firefox 162 ships the attribute on all platforms, so
+    // the surface moved from closed to shipped; the tripwire now pins the new
+    // engine's truth positively. Its absence would mean the gate is running on
+    // a pre-162 engine the row no longer describes.
+    st(
+      "Firefox 162 adaptation ledger: link blocking ships (opened after the 161 floor)",
+      ff162.renderBlocking === true,
+      JSON.stringify({ renderBlocking: ff162.renderBlocking })
     );
   }
 

@@ -1099,7 +1099,7 @@ export class SettingsPanel {
     // The flips carry their direction as a view-transition type and the
     // sheet's :active-view-transition-type() rules key the directional
     // motion on it - the vocabulary the earlier panel verdict recorded with
-    // no reader now has one (the 161 floor probes :active-view-transition-type()
+    // no reader now has one (the 162 floor probes :active-view-transition-type()
     // true; the typed face is the closure, not the redesign decision itself).
     const transition = document.startViewTransition({ types: [type], update });
     // An overlapping open/close skips the older transition by design; the

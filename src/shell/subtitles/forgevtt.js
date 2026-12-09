@@ -211,7 +211,7 @@ function parseCueBlock(block, offset) {
  * using a single forward line scan. Blank/whitespace-only lines end a block
  * (the `\n[ \t]*\n` separator the old split produced), a block whose first
  * line is NOTE/STYLE/REGION is skipped wholesale - regions deliberately: the
- * floor's VTTRegion interface exists (probed; present on 159 and 161) but its per-region
+ * floor's VTTRegion interface exists (probed; present on 159, 161, and 162) but its per-region
  * layout cannot express in this engine's percent-anchored slot model, and
  * consuming the native surface would route the render through the track
  * path the feature keeps closed -, a cue is its timing line
