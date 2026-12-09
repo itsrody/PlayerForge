@@ -1,7 +1,7 @@
 /**
  * Gate 2 - execution flaws.
  *
- * Three instruments, deliberately strangers to each other's state:
+ * Four instruments, deliberately strangers to each other's state:
  *  1. ESLint with the repo's own rules - static analysis for the classes of
  *     flaw a parser cannot see (undefined references, dead stores, shadowing
  *     bugs).
@@ -15,11 +15,16 @@
  *     fine. This row ranks each relative import target and fails any that
  *     points at a higher plane, so the graph is enforced structurally instead
  *     of by review.
+ *  4. Config-key vocabulary: the configs doc's dotted families each have one
+ *     owning source table (AGENTS.md "Everything machine-facing is derived
+ *     from a source table"). Consumers take handles; a hand-spelled
+ *     `filter.brightness` in a renderer is the drift this row makes visible.
  *
  * entry.js is consciously outside the smoke set: it boots the page pipeline
  * by design (its import IS a document bootstrap), so its evaluation belongs
  * to the bundle and browser gates, which run it in a real realm - but its
- * imports still ride the direction row below.
+ * imports still ride the direction row below, and its first-run handles the
+ * vocabulary row.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, statSync, readFileSync } from "node:fs";
@@ -101,6 +106,66 @@ function planeRank(relPath) {
  */
 const IMPORT_RE = /\bimport\s+(?:[\w$*{},\s]+?\s+from\s+)?["']([^"']+)["']/g;
 
+/**
+ * The configs-doc dotted families and where each may be spelled.
+ *
+ * The families with a schema row live in ONE table: `SETTING_KEYS` in
+ * chrome/config.js (handles), whose entries plus the schema's own
+ * `definition.key`s and `SETTINGS_PREFIX` derive every `settings.<row>`
+ * path. kernel/contract.js owns the two families without schema rows -
+ * `gestures.<id>` derived from the GESTURES registry, plus `debug.logs`;
+ * filter.js owns `filter.<channel>` as a pure derivation (filter defs +
+ * CONFIG_PREFIX), so it spells no literal and needs no owner entry. entry.js
+ * owns the first-run handles - `meta.firstRun` plus the two legacy names its
+ * boot absorbs once and sweeps.
+ *
+ * A literal that spells a family anywhere else is the drift AGENTS.md §5.4
+ * names: a key rename would silently orphan the reader instead of failing a
+ * lookup. Derivations (`gestures.${id}`, `filter.${key}`) are the sanctioned
+ * shape and are excluded by the `(?!\$\{)` lookahead - only hand-spelled
+ * values count.
+ */
+const CONFIG_KEY_RE = /(["'`])(?:controller|fullscreen|gestures|settings|filter|subtitles|ui|debug)\.(?!\$\{)/g;
+const FIRST_RUN_RE = /(["'])(?:meta\.firstRun|pf:first-run|firstRun)\1/g;
+const VOCABULARY_LAWS = [
+  {
+    re: CONFIG_KEY_RE,
+    owners: new Set(["shell/chrome/config.js", "kernel/contract.js"]),
+    law: "config.js's SETTING_KEYS/schema or contract.js's registry-derived tables"
+  },
+  {
+    re: FIRST_RUN_RE,
+    owners: new Set(["entry.js"]),
+    law: "entry.js's one-shot first-run migration"
+  }
+];
+
+function configKeyVocabulary(files) {
+  const violations = [];
+  const familyHits = [];
+  const legacyHits = [];
+  const hitTables = [familyHits, legacyHits];
+  for (const file of files) {
+    const rel = relative(SRC, file).split("\\").join("/");
+    const stripped = stripComments(readFileSync(file, "utf8"));
+    VOCABULARY_LAWS.forEach(({ re, owners, law }, index) => {
+      re.lastIndex = 0;
+      let match;
+      while ((match = re.exec(stripped)) !== null) {
+        const literal = stripped.slice(match.index, match.index + 48).split("\n")[0];
+        hitTables[index].push({ rel, literal });
+        if (!owners.has(rel)) {
+          violations.push({
+            name: `config key vocabulary ${rel}`,
+            note: `${rel} hand-spells ${literal} - a dotted key belongs in ${law}; consumers take a table handle so a rename cannot orphan a reader`
+          });
+        }
+      }
+    });
+  }
+  return { violations, familyHits: familyHits.length, legacyHits: legacyHits.length };
+}
+
 /** Every relative specifier's target that sits at a higher plane than its importer. */
 function importDirection(files) {
   const violations = [];
@@ -147,6 +212,9 @@ export async function run() {
   const directionFails = importDirection(allFiles);
   for (const f of directionFails) failures.push(f);
 
+  const vocabulary = configKeyVocabulary(allFiles);
+  for (const f of vocabulary.violations) failures.push(f);
+
   if (failures.length > 0) {
     return {
       rows: failures.map((f) => ({ name: f.name, status: "fail", note: f.note, ms: null })),
@@ -157,7 +225,12 @@ export async function run() {
     rows: [
       { name: `eslint src/ (${join("repo rules")})`, status: "pass", ms: null },
       { name: `${files.length + 1} modules import clean (isolated children)`, status: "pass", ms: Date.now() - start },
-      { name: `import direction: ${allFiles.length} modules, plane DAG downward-only`, status: "pass", ms: null }
+      { name: `import direction: ${allFiles.length} modules, plane DAG downward-only`, status: "pass", ms: null },
+      {
+        name: `config key vocabulary: ${vocabulary.familyHits} family literals + ${vocabulary.legacyHits} first-run handles in their owning tables`,
+        status: "pass",
+        ms: null
+      }
     ],
     ok: true
   };

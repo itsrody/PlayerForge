@@ -2,9 +2,9 @@
  * Gate 3 - the executable census.
  *
  * The AGENTS.md census records (ten Fans, eleven Scope roots, the
- * zero-timer pipeline, zero manual teardowns, the network egress floor)
- * used to be prose re-derived by hand each review; here they are re-derived
- * by the tool, so a deliberate
+ * zero-timer pipeline, the listener/observer census, the network egress
+ * floor) used to be prose re-derived by hand each review; here they are
+ * re-derived by the tool, so a deliberate
  * change that moves a count turns the gate red until the recorded census in
  * AGENTS.md is updated with its why in the same commit. The counts are
  * literal occurrence counts over comment-stripped source - prose that names
@@ -134,6 +134,48 @@ const ROWS = [
     pattern: "clearTimeout(",
     expect: 0,
     why: "timer cancellation rides the scheduler's AbortSignal handles (delay/debounce/postTask), never raw clearTimeout pairs"
+  },
+  // The listener & observer census (AGENTS.md §5.6) is the ownership record:
+  // with zero manual removals, the set of live registration sites IS what the
+  // abort roots own, and the AGENTS.md per-state table (pre-boot / live shell /
+  // panel open / scrubbing) is its reading. The counts below are that record
+  // made executable - a new listener or observer must arrive with its scope
+  // story and this census's why updated, not slip in silently.
+  {
+    name: "addEventListener registration sites",
+    pattern: "addEventListener(",
+    expect: 124,
+    why: "the steady-state listener census: every registration is signal-scoped ({ signal }), element-owned on a layer the feature discards, or one of the three deliberate page-lifetime planes (the bridge install, FsGate's singleton trio, DomWatch's feed) - teardown is native abort, so this count is the whole ownership record"
+  },
+  {
+    name: "document-level listeners",
+    pattern: "document.addEventListener(",
+    expect: 19,
+    why: "the document slice of the 28-site page-level census: kernel's pageshow re-arm, discovery's three media taps + the reveal listener + the DOMContentLoaded static check, entry's three first-run hint cancels, the feed's visibility park, FsGate's fullscreenchange, ReferenceBox's capture-phase scroll, the panel's per-open dismissal trio, forge's keydown/keyup/visibility interrupts, resume's visibility flush"
+  },
+  {
+    name: "window-level listeners",
+    pattern: "window.addEventListener(",
+    expect: 9,
+    why: "the window slice: the bridge's three message listeners (the page-lifetime install plus its two per-request settle-signal arrows), kernel's pagehide teardown, entry's pagehide bridge teardown, forge's pointerup/pointercancel zone twins + blur interrupt, resume's pagehide flush - lifecycle events fire at the Window and never traverse the tree, which is why these cannot ride the document"
+  },
+  {
+    name: "MutationObserver constructions",
+    pattern: "new MutationObserver(",
+    expect: 6,
+    why: "the observer census: the shared mutation feed (dom.js), the shell host's detached-window armed watch (mount.js - a transient that never arms in steady state, which is why the steady-state observer count is one lower than the site count), kernel's removal + settle watches, and media's two metadata witnesses (title, poster)"
+  },
+  {
+    name: "ResizeObserver constructions",
+    pattern: "new ResizeObserver(",
+    expect: 4,
+    why: "discovery's presence gate (layout deferral), ReferenceBox's container box (the one fill-box read), the panel's tab-capsule re-anchor, subtitles' video geometry arm - one per feature instance, disconnected natively at its scope"
+  },
+  {
+    name: "IntersectionObserver constructions",
+    pattern: "new IntersectionObserver(",
+    expect: 3,
+    why: "the three intersection-driven deferrals: discovery's on-screen boot gate, resume's off-screen checkpoint gate (no GM storage churn for an unseen autoplay embed), subtitles' cue visibility gate"
   },
   {
     name: "AbortController machines",

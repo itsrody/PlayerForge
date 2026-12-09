@@ -201,6 +201,45 @@ export async function run() {
     });
   }
 
+  // HUD token plane (AGENTS.md §6 R3/R5/R6 + the z doctrine): the resting ink
+  // VALUE, the concentric radius chain and the stacking order are design law
+  // the token sweep used to re-derive by hand. They are parsed off the shipped
+  // sheet here, so a retuned token is a redesign decision with its own
+  // justification instead of a silent value edit (the ink-law rows above pin
+  // the texture budget, these pin the numbers that budget is built on).
+  const decl = (name) => {
+    const hit = sheet.match(new RegExp(`--pf-${name}:\\s*([^;}]+)`));
+    return hit ? hit[1].trim() : null;
+  };
+  const sheetDeclarations = (sheet.match(/--pf-sheet:/g) ?? []).length;
+  const inkValue = decl("sheet");
+  if (sheetDeclarations !== 1 || inkValue !== "#0e0e10") {
+    fails.push({
+      name: "HUD token R3",
+      note: `--pf-sheet declarations=${sheetDeclarations} value=${inkValue} - one resting ink (#0e0e10), opaque and unchanged by focus; a second declaration is the retired two-state focus split coming back`
+    });
+  }
+  const RADIUS_SCALE = { pill: "999px", lg: "16px", md: "12px", sm: "8px", xs: "5px" };
+  const radiusMisses = Object.entries(RADIUS_SCALE)
+    .filter(([key, want]) => decl(`radius-${key}`) !== want)
+    .map(([key, want]) => `${key}=${decl(`radius-${key}`)} (want ${want})`);
+  if (radiusMisses.length > 0) {
+    fails.push({
+      name: "HUD token R5/R6",
+      note: `radius scale drifted: ${radiusMisses.join(", ")} - panel 16 (R6: the largest rectangular radius) -> close/strip 16-8=8 -> tab 8-3=5; the chain is derived from the container's inset padding, so moving one ring is a redesign decision`
+    });
+  }
+  const Z_DOCTRINE = { hud: 2, toast: 3, panel: 4 };
+  const zMisses = Object.entries(Z_DOCTRINE)
+    .filter(([key, want]) => Number(decl(`z-${key}`)) !== want)
+    .map(([key, want]) => `${key}=${decl(`z-${key}`)} (want ${want})`);
+  if (zMisses.length > 0) {
+    fails.push({
+      name: "HUD token z-order",
+      note: `z ladder drifted: ${zMisses.join(", ")} - hud(2) < toast(3) < panel(4); the panel outranks the toast and both outrank the HUD, the order both top-layer migrations (dialog panel, popover toast) would invert`
+    });
+  }
+
   if (fails.length > 0) {
     return { rows: [...rows, ...fails.map((f) => ({ name: f.name, status: "fail", note: f.note, ms: null }))], ok: false };
   }

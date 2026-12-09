@@ -1162,7 +1162,9 @@ iframes, same-origin and cross-origin:
   `filter.<channel>` via the filter defs + `CONFIG_PREFIX` in filter.js;
   the only hand-spelled literals are entry's `meta.firstRun` plus the
   two legacy names (`pf:first-run`, `firstRun`) its boot absorbs and
-  sweeps once — all three spelled in exactly that migration line),
+  sweeps once — all three spelled in exactly that migration line; the
+  discipline is now machine-held by the flaws gate's config-key-vocabulary
+  row, §7),
   `panel.js` (the `Panel` builder + settings/history section renderers;
   `startViewTransition` runs `{ types: [PANEL_VT_TYPES.open|close], update }`
   — the flips carry their direction as a view-transition type and the sheet's
@@ -3541,7 +3543,12 @@ stub rows green.
    machine-owned streams + the shell's document-level wires; panel open
    adds exactly the dismissal trio + the CloseWatcher close listener on a
    per-open scope; scrubbing adds zero listeners (the rAF commit chain is
-   one callback swap, not a socket).
+   one callback swap, not a socket). Those counts are executable census rows
+   now (§7): the site total (124), the document slice (19), the window slice
+   (9), and the three observer families (6 MutationObserver / 4
+   ResizeObserver / 3 IntersectionObserver) — each row's why names its sites,
+   so a listener or observer arriving without its scope story turns the gate
+   red instead of awaiting a review.
 7. **Imports:** one per realm-form, combined; `shared` below package imports;
    module files import only downward across planes (kernel → contract,
    shell → shared/kernel-contract), never sideways into a sibling's consumer.
@@ -3624,7 +3631,11 @@ the pinch-guard defers to. Ink law re-census: exactly one `linear-gradient`
 in the sheet (the R4 scroll-edge band), zero `backdrop-filter`/`box-shadow`
 (the two other grep hits are R1's own tombstone comments). Those three
 counts are now **bundle-gate rows** on the shipped artifact (§7), so the
-sweep's verdict is executable instead of a fresh human pass. The z doctrine
+sweep's verdict is executable instead of a fresh human pass, and so are the
+three token facts the verdict rests on — the single `--pf-sheet: #0e0e10`
+declaration (R3), the derived radius ring set (R5/R6) and the z ladder
+(hud 2 < toast 3 < panel 4) — parsed off the shipped sheet by the same
+stage. The z doctrine
 tokens hold their declared order (`--pf-z-hud` 2 < `--pf-z-toast` 3 <
 `--pf-z-panel` 4) and the R5 radii chain its derived values (pill 999,
 lg 16 → md 12 → sm 8 → xs 5).
@@ -3639,11 +3650,18 @@ stop at the first failure:
    **import-direction** row: every relative specifier ranked against its
    importer's plane (shared 0 ≤ kernel 1 ≤ shell 2 ≤ entry 3), any upward
    edge fails — the isolated smoke proves a module evaluates, this proves the
-   edge points downward.
+   edge points downward — plus the **config-key-vocabulary** row: a quoted
+   dotted-family literal (`settings|gestures|filter|subtitles|controller|
+   fullscreen|ui|debug` + `.`) may appear only in `shell/chrome/config.js` or
+   `kernel/contract.js`, and the first-run handles (`meta.firstRun`,
+   `pf:first-run`, `firstRun`) only in `entry.js`; `${`-derivation shapes are
+   exempt, since a derived key is the sanctioned form (14 family literals + 6
+   first-run handles at this HEAD).
 3. **census** — the executable census: the recorded AGENTS.md counts
-   (ten Fans, eleven Scope roots, the zero-timer pipeline, zero manual
-   teardowns, the empty-catch belt, the wall-clock reads, the network
-   egress floor) re-derived statically as literal occurrence counts over **comment-stripped** source —
+   (ten Fans, eleven Scope roots, the zero-timer pipeline, the
+   listener/observer census, zero manual teardowns, the empty-catch belt, the
+   wall-clock reads, the network egress floor) re-derived statically as
+   literal occurrence counts over **comment-stripped** source —
    prose that names a pattern (`runtime.js` mentions `catch {}` in a
    docstring, `kernel.js` names `removeEventListener` in a comment) must not
    count, so a naive grep would misreport the record. Each row carries its
@@ -3700,7 +3718,14 @@ stop at the first failure:
    pockets — at `backdrop-filter` = 0 (R1: no blur surface), `linear-gradient(`
    = 1 (R4: the scroll-edge band is the sole sanctioned gradient), and
    `box-shadow` = 0 (the rim/shadow era retired); the manual design sweeps
-   that used to re-derive these turns now turn red on regression.
+   that used to re-derive these turns now turn red on regression. The **HUD
+   token-plane rows** pin the numbers that budget is built on, parsed off the
+   same shipped sheet: exactly one `--pf-sheet:` declaration reading `#0e0e10`
+   (R3 — a second declaration is the retired two-state focus split returning),
+   the derived radius ring `pill 999px / lg 16 / md 12 / sm 8 / xs 5` (R5/R6 —
+   R6 panel-largest plus the R−P chain), and the z ladder strictly
+   `hud 2 < toast 3 < panel 4` (the order both top-layer migrations would
+   invert).
 5. **browser** — real browser + real bundle in a GM realm: **real native
    Firefox 162** headless, driven by geckodriver (this branch's floor, not a
    fork shim). Proves: boot, gesture contract, media semantics, resume,
@@ -4881,3 +4906,83 @@ floor-plus-recommendation pair:
 - **Battery receipt:** three consecutive all-green full-battery runs
   (284 rows each, 0 skipped; 115.8/116.9/116.1s), the first two with the new
   row present and the last on the final tree.
+
+**The executable-ledger batch 2 (Dec 9 2026, user direction "continue the
+ledger"; check + AGENTS only, no src change).** Batch 1 made the
+architecture/workflow/census plane's three load-bearing claims executable
+(import direction, HUD ink law, `Number.isFinite`). This batch closes the
+next prose-only ring: the §5.6 listener/observer census, the §6 token plane
+beneath the ink law, and the §5.4 config-key vocabulary. Each row lives in
+the stage whose mechanism already owns its shape — literal counts in census,
+shipped-artifact parsing in bundle, file-allowlist structure in flaws — so no
+new instrument was invented.
+
+- **Census: the listener/observer census (§5.6), six rows.** `addEventListener(`
+  = 124 (the whole ownership record, since teardown is native abort and
+  `removeEventListener` is already a zero-row), its `document.` slice = 19 and
+  `window.` slice = 9 (the 28-site page-level census — lifecycle events fire
+  at the Window and never traverse the tree, which is why those cannot ride
+  the document), and the observer families: `new MutationObserver(` = 6 (the
+  shared feed, mount.js's detached-window armed watch — a transient that
+  never arms in steady state, which is why the steady-state count is one
+  lower than the site count — kernel's removal + settle watches, media's two
+  metadata witnesses), `new ResizeObserver(` = 4, `new IntersectionObserver(`
+  = 3. Each row's why names its sites, so a listener or observer arriving
+  without its scope story turns red instead of awaiting a review; the
+  §5.6 per-state table is now the reading of a counted set, not a memory.
+- **Bundle: the HUD token plane (§6 R3/R5/R6 + z doctrine), three checks on
+  the shipped sheet.** Exactly one `--pf-sheet:` declaration and its value
+  `#0e0e10` (a second declaration is the retired two-state focus split
+  returning), the derived radius ring `--pf-radius-pill 999px / lg 16 /
+  md 12 / sm 8 / xs 5` (R6 panel-largest plus the R−P chain 16→8→5), and the
+  z ladder strictly `--pf-z-hud 2 < --pf-z-toast 3 < --pf-z-panel 4` (the
+  order both top-layer migrations — dialog panel, popover toast — would
+  invert). They parse `dist/playerforge.css` with minification-tolerant
+  patterns (`--pf-sheet:#0e0e10`, no spaces) and, like the ink-law rows, are
+  fail-only (the bundle stage's one pass row aggregates) — the token sweep's
+  verdict is now executable rather than a fresh human pass.
+- **Flaws: the config-key vocabulary (§5.4), one row.** A quoted
+  dotted-family literal (`settings|gestures|filter|subtitles|controller|
+  fullscreen|ui|debug` + `.`) may appear only in `shell/chrome/config.js` (the
+  ONE `SETTING_KEYS`/schema table) or `kernel/contract.js` (the
+  registry-derived `gestures.${id}` + `debug.logs`); `${`-derivation shapes
+  are exempt — a derived key IS the sanctioned form, and a hand-spelled
+  `filter.brightness` in a renderer is exactly the drift the
+  source-table law names. The first-run handles (`meta.firstRun`,
+  `pf:first-run`, `firstRun`) may appear only in `entry.js`'s one-shot
+  migration. Committed-HEAD census: 14 family literals (13 in config.js +
+  `debug.logs` in contract.js) + 6 first-run handles; `filter.`/`settings.`
+  spell no literal at all (both derive from
+  their tables), so the row's value is the regression it would catch, not
+  today's count.
+- **Negative tests, each canaried red then reverted.** A `document
+  .addEventListener` + `new IntersectionObserver` canary in core.js moved
+  125 / 20 / 4 and fired exactly those three rows; a `"filter.brightness"`
+  literal appended to panel.js failed with its own file named, while a
+  sibling `"gestures.${id}"` stayed silent in the same run (the derivation
+  exemption proven non-vacuous); `"meta.firstRun"` in ui.js failed through
+  the first-run arm; and three sheet canaries each fired only its own row —
+  `#111114` → R3, `lg 14px` → R5/R6, `z-toast 5` → z-order.
+- **Audited non-gap, declined: the "one sleep helper" row.** The working
+  law said every node-side wait rides the shared `sleep`, and a gate row was
+  considered; reading the sites showed nothing to gate — `robust.mjs:43`'s
+  `settle` is a thin named wrapper over the shared helper (`const settle =
+  () => sleep(900)`), and `scheduler.mjs:31`'s `wait` is a documented
+  self-contained in-page probe sleep (evaluated bodies serialize into the
+  page realm and can never close over a check-module import). No duplicate
+  implementation exists; the row would only forbid the sanctioned shapes.
+- **Accounting.** Census 27 → 33 rows, flaws 3 → 4 pass rows, bundle holds
+  its 2 rows (token checks are fail-only like the ink-law rows); the full
+  battery moves 284 → 291 rows. No src vocabulary moved (no listener,
+  observer, timer, clock read, or regex build site changed), so no census
+  expectation moved on the src side.
+- **Battery receipt:** three consecutive all-green full-battery runs on the
+  final tree (291 rows each, 0 skipped; 116.9/116.5/116.9s), after the
+  vocabulary row's law table was folded onto one `VOCABULARY_LAWS` array (one
+  row per measured vocabulary, the source-table shape) and re-canaried. One
+  earlier run in the sequence lost the robust case's two clock rows plus the
+  second-tab suspension row that arms them (`hiddenSeen=false
+  visibilityState=hidden` — the page hid before the page-side recorder
+  armed): the known environment-correlated flake class recorded in the
+  robustness-wave batch, with clean captures, no src path into the rows, and
+  no recurrence in the three runs above.
