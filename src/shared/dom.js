@@ -856,6 +856,19 @@ export class ReferenceBox {
     // the video's own document, and there the SDK's fullscreen expands
     // THIS container - its rect becomes the gesture space on its own.
     const rect = this.#container.getBoundingClientRect();
+    // In fullscreen, force origin to 0,0 (inset 0) so fill scale and cue
+    // anchoring use edge-to-edge geometry from the shell host's
+    // [data-pf-shell]:fullscreen positioning, bypassing any Chromium
+    // insets/cutout letterboxing of the container rect. Dimensions come
+    // from the container rect so computeCoverScale sees the real box.
+    if (fs) {
+      this.#box.x = 0;
+      this.#box.y = 0;
+      this.#box.width = rect.width;
+      this.#box.height = rect.height;
+      this.#valid = true;
+      return this.#box;
+    }
     this.#box.x = rect.x;
     this.#box.y = rect.y;
     this.#box.width = rect.width;
