@@ -17,12 +17,14 @@ with extensions support).
 
 - **Platform floor:** Chromium 158+ (`chrome158` esbuild target), macOS /
   Windows / Linux, and Android (where the browser provides an extensions
-  surface — not all Chromium-based Android browsers do)
+  surface — not all Chromium-based Android browsers do). Chromium 159
+  (stable Dec 8, 2026) is now the reference engine the battery validates
+  against; the floor itself is unchanged.
 - **Userscript manager:** Violentmonkey 2.50+ (MV3), with "Allow User
   Scripts" enabled
 - **Validation baseline:** the automated battery runs on Google Chrome
-  (Chromium reference engine); the product targets any Chromium 158+ browser
-  that supports userscript managers on the platform
+  (Chromium reference engine, now 159 stable); the product targets any
+  Chromium 158+ browser that supports userscript managers on the platform
 - This branch (`chromium`, forked from the Firefox-161 head that shipped
   until Dec 2026) retargets the engine, not the architecture: same 23 modules,
   same planes, same conventions. The Chromium deltas are premise-level and
@@ -301,8 +303,9 @@ re-read of one release, not a different vendored behavior).*
   portless-pattern-matches-any-port). All 24 exclusions are portless, so the
   ban coverage is unchanged on Chromium.
 
-*Engine floor (probed on the installed Brave 158.1.100.62 / Chromium
-158.0.8127.108, headless through all-webserver chromedriver).*
+*Engine floor (probed on Chromium 159 stable 159.0.8154.58 / V8, headless
+through chromedriver; the 158.0.8127.108 readings recorded earlier are kept
+as dated measurement truth on the floors they were taken).*
 - **Clocks and scheduling.** `performance.now()` steps at 0.1ms (Firefox
   floors stepped at 1ms) — the census's grain premise moves, the arithmetic
   does not. `scheduler.postTask` delay drift ~1.0–1.3ms at delay 100ms;
@@ -383,7 +386,10 @@ re-read of one release, not a different vendored behavior).*
   ledger's declines stay **product** decisions (opaque ink, fixed radii,
   deliberate typography), not availability verdicts; the battery rows that
   witnessed the closures were re-expressed as Chromium floor truths instead of
-  being deleted.
+  being deleted. Chromium 159 stable (Dec 8, 2026) re-confirms the NOT-SHIPPED
+  set: `corner-shape`, `interpolate-size`/`calc-size()`, and
+  `text-wrap-style: pretty` all still compute false — the redesign ledger's
+  declines remain product decisions, not availability gaps.
 - **Native-helper ledger.** Re-derived on V8: the callback tax IS real on
   Chromium (`findLastIndex` with a JS predicate ~166ms vs ~16ms for the manual
   walk over 20 passes of 2M elements) and `Object.entries` beats the
@@ -2362,6 +2368,12 @@ the shipped rows, caught on the dist-CSS review.)
   `y proximity` as `y` (the default strictness elides in the computed
   form; `y mandatory` would show whole) — the row accepts both
   serializations and documents this.
+  Chromium 159 ships **scroll snap for single-axis scroll containers**:
+  `.pf-history-list` (`overflow: clip auto`, `scroll-snap-type: y
+  proximity`) now only captures snap areas on its scrollable (y) axis
+  instead of both axes, so cross-axis snap capture no longer interferes
+  with horizontal gesture zones — a strict improvement to the adopted
+  surface with no code change needed.
 
 **Adopted: trims + zoom; the anchored readout shipped and was reverted
   the same day by user direction (the third redesign batch, closing the
@@ -3960,9 +3972,10 @@ stop at the first failure:
    mobile coarse bottom-sheet block and the landscape coarse compact-panel
    block never applied, and the two calc infix glues inside the bottom-sheet
    block died double-covered, dead rows owning the glued declarations.
-5. **browser** — real browser + real bundle in a GM realm: **real Brave
-   (Chromium 158 engine)** headless, driven by chromedriver (this branch's
-   floor, not a fork shim). Proves: boot, gesture contract, media semantics,
+5. **browser** — real browser + real bundle in a GM realm: real Brave
+   (Chromium 159 stable engine)** headless, driven by chromedriver (this branch's
+   floor is Chromium 158; the battery validates on the reference engine's
+   latest stable). Proves: boot, gesture contract, media semantics,
    resume, menus, GM env, frame scenarios, subtitle picture anchoring, edge
    robustness. ~2 min.
 
