@@ -7,7 +7,7 @@
  * and reports rows. A case is a function receiving { session, baseUrl } and
  * returning rows; the stage only owns the boot ceremony and bookkeeping.
  */
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { Buffer } from "node:buffer";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +64,40 @@ async function bundleSource() {
 async function fixtureVersion() {
   const packageJson = JSON.parse(await readFile(join(ROOT, "package.json"), "utf8"));
   return packageJson.version;
+}
+
+/**
+ * Best-effort durable run record. The gate contract consumes only { rows, ok }
+ * from run(); this artifact exists so a PASSING run still leaves its rows and
+ * timings on disk for diffing regressions and flakes. A write failure is
+ * logged and swallowed - forensics must never move the verdict.
+ */
+async function writeBrowserReport({ rows, ok, totalMs }) {
+  const counts = rows.reduce((acc, r) => {
+    acc.total += 1;
+    acc[r.status === "pass" ? "pass" : "fail"] += 1;
+    return acc;
+  }, { total: 0, pass: 0, fail: 0 });
+  const report = {
+    schema: "playerforge/check-browser-report.v1",
+    generatedAt: new Date().toISOString(),
+    version: await fixtureVersion().catch(() => null),
+    ok,
+    totalMs,
+    counts,
+    rows: rows.map((r) => ({
+      name: r.name,
+      status: r.status === "pass" ? "pass" : "fail",
+      note: r.note ?? null,
+      ms: r.ms ?? null
+    }))
+  };
+  try {
+    await mkdir(join(ROOT, "check", ".tmp"), { recursive: true });
+    await writeFile(join(ROOT, "check", ".tmp", "browser-report.json"), JSON.stringify(report, null, 2) + "\n");
+  } catch (err) {
+    console.log(`    report write failed (verdict unchanged): ${String(err?.message ?? err).slice(0, 120)}`);
+  }
 }
 
 export async function run() {
@@ -132,36 +166,53 @@ export async function run() {
     });
 
     for (const caseFile of readdirSync(CASES_DIR).filter((f) => f.endsWith(".mjs")).sort()) {
-      const mod = await import(join(CASES_DIR, caseFile));
-      const caseRows = await mod.run({ session, baseUrl, crossBaseUrl: session.crossBaseUrl, bundle, boot: stepPage, header, version, resources });
-      // Status honesty: only an explicit "pass" passes. A case returning a
-      // boolean or shorthand status (a real failure this once shipped as a
-      // false row the aggregator skipped past) reads as fail here, so no
-      // future row shape can outrun the gate.
-      for (const r of caseRows) {
-        r.status = r.status === "pass" ? "pass" : "fail";
-      }
-      // Uncaught page errors from this case's document realm fail the case
-      // silently bypassing every row's own assertions.
-      const pageErrors = await session.eval(function main() {
-        return [...(window.__pfErrors ?? []), ...(window.__pfConsole ?? []).map((m) => "console: " + m)];
-      }).catch(() => []);
-      const realErrors = pageErrors.filter((e) => !e.startsWith("console:"));
-      const consoleErrors = pageErrors.filter((e) => e.startsWith("console:"));
-      caseRows.push(...realErrors.map((e) => ({ name: `uncaught error in ${caseFile}`, status: "fail", note: e, ms: null })));
-      caseRows.push(...consoleErrors.slice(0, 2).map((e) => ({ name: `console.error in ${caseFile}`, status: "pass", note: e, ms: null })));
-      // GM surface census: which APIs the kernel actually called (and how
-      // many echo deliveries landed) from this case - informational.
-      const usage = await session.eval(function main() {
-        return window.__gmTest ? JSON.stringify(window.__gmTest.usage()) : null;
-      }).catch(() => null);
-      caseRows.push({ name: `GM usage audit ${caseFile}`, status: usage ? "pass" : "fail", note: usage ?? "realm missing", ms: null });
-      // Forensics for every failing case before the session is torn down.
-      if (caseRows.some((r) => r.status === "fail")) {
-        const captured = await session.snapshot(caseFile);
-        for (const r of caseRows.filter((x) => x.status === "fail")) {
-          if (captured) r.note = `${r.note ? r.note + " " : ""}[capture: ${captured}]`;
+      let caseRows;
+      try {
+        const mod = await import(join(CASES_DIR, caseFile));
+        caseRows = await mod.run({ session, baseUrl, crossBaseUrl: session.crossBaseUrl, bundle, boot: stepPage, header, version, resources });
+        // Status honesty: only an explicit "pass" passes. A case returning a
+        // boolean or shorthand status (a real failure this once shipped as a
+        // false row the aggregator skipped past) reads as fail here, so no
+        // future row shape can outrun the gate.
+        for (const r of caseRows) {
+          r.status = r.status === "pass" ? "pass" : "fail";
         }
+        // Uncaught page errors from this case's document realm fail the case
+        // silently bypassing every row's own assertions.
+        const pageErrors = await session.eval(function main() {
+          return [...(window.__pfErrors ?? []), ...(window.__pfConsole ?? []).map((m) => "console: " + m)];
+        }).catch(() => []);
+        const realErrors = pageErrors.filter((e) => !e.startsWith("console:"));
+        const consoleErrors = pageErrors.filter((e) => e.startsWith("console:"));
+        caseRows.push(...realErrors.map((e) => ({ name: `uncaught error in ${caseFile}`, status: "fail", note: e, ms: null })));
+        caseRows.push(...consoleErrors.slice(0, 2).map((e) => ({ name: `console.error in ${caseFile}`, status: "pass", note: e, ms: null })));
+        // GM surface census: which APIs the kernel actually called (and how
+        // many echo deliveries landed) from this case - informational.
+        const usage = await session.eval(function main() {
+          return window.__gmTest ? JSON.stringify(window.__gmTest.usage()) : null;
+        }).catch(() => null);
+        caseRows.push({ name: `GM usage audit ${caseFile}`, status: usage ? "pass" : "fail", note: usage ?? "realm missing", ms: null });
+        // Forensics for every failing case before the session is torn down.
+        if (caseRows.some((r) => r.status === "fail")) {
+          const captured = await session.snapshot(caseFile);
+          for (const r of caseRows.filter((x) => x.status === "fail")) {
+            if (captured) r.note = `${r.note ? r.note + " " : ""}[capture: ${captured}]`;
+          }
+        }
+      } catch (err) {
+        // One throwing case is one case's failure, not the whole gate's:
+        // contain it and keep going so every later case still reports its
+        // rows. Without this belt the outer catch below aborted the ~110s
+        // run on the first bad case, discarding all remaining signal.
+        caseRows = [{
+          name: `case did not run ${caseFile}`,
+          status: "fail",
+          note: String(err?.message ?? err).slice(0, 160),
+          ms: null
+        }];
+        const captured = await session.snapshot(`case: ${caseFile}`).catch(() => null);
+        if (captured) caseRows[0].note += ` [capture: ${captured}]`;
+        console.log(`    stack: ${String(err?.stack ?? "").split("\n").slice(1, 4).join(" ")}`);
       }
       rows.push(...caseRows);
       for (const r of caseRows.filter((x) => x.status === "fail")) {
@@ -175,9 +226,11 @@ export async function run() {
     rows.push(aborted);
     console.log(`    stack: ${String(err.stack ?? "").split("\n").slice(1, 5).join(" ")}`);
     await session?.destroy();
+    await writeBrowserReport({ rows, ok: false, totalMs: Date.now() - start });
     return { rows, ok: false };
   }
   await session.destroy();
   const failures = rows.filter((r) => r.status === "fail").length;
+  await writeBrowserReport({ rows, ok: failures === 0, totalMs: Date.now() - start });
   return { rows, ok: failures === 0, totalMs: Date.now() - start };
 }

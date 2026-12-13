@@ -291,14 +291,20 @@ export class BrowserSession {
     const deadline = Date.now() + 12000;
     let responsive = false;
     let lastPollError = null;
+    // Adaptive sentinel cadence: a healthy session answers on the first ~20ms
+    // probe instead of paying a fixed 250ms hop, and a slow launcher backs off
+    // to the same 250ms ceiling - the deadline, the re-arm, and the failure
+    // dump are unchanged.
+    let pollWait = 20;
     while ((Date.now() < deadline)) {
-      await sleep(250);
+      await sleep(pollWait);
       // The check must be a `return`-ing script body (Selenium string quirk):
       // an expression-only body returns undefined and the sentinel would
       // never observe the flag the assignment just set.
       try { responsive = await driver.executeScript("return window.__checkReady === true"); } catch (err) { lastPollError = String(err.message ?? err).split("\n")[0].slice(0, 140); }
       if (responsive) break;
       await driver.executeScript("window.__checkReady = true");
+      pollWait = Math.min(250, Math.round(pollWait * 1.5));
     }
     if (!responsive) {
       const state = await driver.executeScript(function main() {
@@ -321,10 +327,23 @@ export class BrowserSession {
     // Startup-tab hygiene: a fresh chromedriver session opens one tab, but a
     // session-restore profile or a mid-flight update can spawn extras;
     // commands would then keep talking to whichever tab is current while the
-    // fixture boots land somewhere invisible. Everything but the tab the
-    // sentinel just validated is closed.
-    await sleep(200);
-    const handles = await driver.getAllWindowHandles().catch(() => []);
+    // fixture boots land somewhere invisible. The original blind 200ms
+    // settle is kept as a floor (a healthy single-tab session is answered at
+    // exactly the old point, so no startup race is re-opened), but past that
+    // point the handle set keeps being sampled while the count is still
+    // changing and stops as soon as it holds steady - so a slow restore is
+    // followed up to the 600ms cap instead of racing the fixed deadline.
+    // Everything but the tab the sentinel just validated is closed.
+    const hygieneFloor = Date.now() + 200;
+    const hygieneDeadline = Date.now() + 600;
+    let handles = await driver.getAllWindowHandles().catch(() => []);
+    while (Date.now() < hygieneDeadline) {
+      await sleep(40);
+      const next = await driver.getAllWindowHandles().catch(() => []);
+      const changed = next.length !== handles.length;
+      handles = next;
+      if (!changed && Date.now() >= hygieneFloor) break;
+    }
     if (handles.length > 1) {
       const current = await driver.getWindowHandle();
       for (const h of handles) {
@@ -371,14 +390,23 @@ export class BrowserSession {
     // Verify the landing: a get() that resolves while the browser stays on
     // the pre-navigation document (startup navigation race on a freshly
     // updated browser) would otherwise plant every later probe on a
-    // page without its fixture.
-    let landed = await this.#driver.getCurrentUrl().catch(() => null);
+    // page without its fixture. The grace is condition-based: a landing
+    // that simply arrives a moment late resolves the instant the URL agrees
+    // (usually a few ms), and only a document still elsewhere when the same
+    // 400ms window closes re-issues the get() - the one-retry contract and
+    // the final throw are unchanged.
+    const landed = await this.#driver.getCurrentUrl().catch(() => null);
     if (landed !== null && !sameDocument(url, landed)) {
-      await sleep(400);
+      const deadline = Date.now() + 400;
+      while (Date.now() < deadline) {
+        await sleep(40);
+        const probe = await this.#driver.getCurrentUrl().catch(() => null);
+        if (probe !== null && sameDocument(url, probe)) return;
+      }
       await this.#driver.get(url);
-      landed = await this.#driver.getCurrentUrl().catch(() => null);
-      if (landed !== null && !sameDocument(url, landed)) {
-        throw new Error(`navigation did not land: requested ${urlSlice(url)} current ${landed ? urlSlice(landed) : "unknown"}`);
+      const retried = await this.#driver.getCurrentUrl().catch(() => null);
+      if (retried !== null && !sameDocument(url, retried)) {
+        throw new Error(`navigation did not land: requested ${urlSlice(url)} current ${retried ? urlSlice(retried) : "unknown"}`);
       }
     }
   }
@@ -515,13 +543,22 @@ export class BrowserSession {
     });
   }
 
+  /** Poll a page-realm predicate until it returns truthy. Adaptive interval:
+   *  the first probes land ~20ms apart so a fast flip resolves without a
+   *  wasted 40ms hop, then the wait doubles up to `intervalMs` so a slow
+   *  condition stops paying a fixed re-eval tax. The probe-before-sleep
+   *  loop shape, error tolerance (a thrown probe just records the message
+   *  and retries), and the timeout assertion stay byte-identical - callers
+   *  never override the interval, so `intervalMs` is the ceiling. */
   async waitFor(checkFn, timeoutMs = 5000, intervalMs = 40) {
     const deadline = Date.now() + timeoutMs;
     let last = null;
+    let wait = Math.min(20, intervalMs);
     while (Date.now() < deadline) {
       try { last = await this.#driver.executeScript(checkFn); if (last) return last; }
       catch (err) { last = err.message; }
-      await sleep(intervalMs);
+      await sleep(wait);
+      wait = Math.min(intervalMs, Math.round(wait * 1.5));
     }
     throw new Error(`timeout after ${timeoutMs}ms - last=${JSON.stringify(last)}`);
   }
@@ -556,10 +593,12 @@ export class BrowserSession {
 
   /** waitFor() inside a frame chain. Each poll re-enters the frames - a frame
    *  whose document navigated resets the script target anyway, and rebooting
-   *  the chain per poll also absorbs partial loads. */
+   *  the chain per poll also absorbs partial loads. Same adaptive interval as
+   *  waitFor(): quick first hops, then up to the caller's ceiling. */
   async waitForFrame(path, checkFn, timeoutMs = 5000, intervalMs = 40) {
     const deadline = Date.now() + timeoutMs;
     let last = null;
+    let wait = Math.min(20, intervalMs);
     while (Date.now() < deadline) {
       try {
         await this.#enterFrames(path);
@@ -572,7 +611,8 @@ export class BrowserSession {
         last = err.message;
       }
       await this.#driver.switchTo().defaultContent();
-      await sleep(intervalMs);
+      await sleep(wait);
+      wait = Math.min(intervalMs, Math.round(wait * 1.5));
     }
     throw new Error(`frame timeout after ${timeoutMs}ms (path [${path.join(",")}]) - last=${JSON.stringify(last)}`);
   }
