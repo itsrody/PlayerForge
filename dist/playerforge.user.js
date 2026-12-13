@@ -45,7 +45,6 @@
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @connect      *
-// @connect      https://www.subtitlecat.com
 // @resource     pfStyle https://raw.githubusercontent.com/itsrody/PlayerForge/chromium/dist/playerforge.css
 // @run-at       document-start
 // The updater surface: VM's updater polls @downloadURL and compares @version

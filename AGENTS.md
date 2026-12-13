@@ -64,7 +64,7 @@ surface — the old `@exclude` glob any-character semantics is why the bare
 apex pairs existed; the released matcher's `*.` covers the apex), 8 grants
 (`GM_setValue/getValue/registerMenuCommand/unregisterMenuCommand/
 addValueChangeListener/removeValueChangeListener/getResourceText/
-xmlhttpRequest`), `@connect *` + subtitlecat,
+xmlhttpRequest`), `@connect *` (the umbrella alone,
 **`@run-at document-start`** (real under VM's MV3 registration: the manager
 registers the script through `chrome.userScripts.register` with
 `runAt: 'document_start'`, `allFrames: true`, `matches: ['<all_urls>']` —
@@ -103,18 +103,20 @@ XMLHttpRequest anywhere in src (all cross-origin text rides the manager, whose
 xhr relay honors `timeout`/`ontimeout` and gates nothing — MV3 routes the
 request through the extension's offscreen document with DNR header rules, and
 `timeout` still clamps in the injected layer). The
-explicit `@connect subtitlecat` line predates the umbrella (`004bd6e`, a
-per-domain pre-approval) and has no dedicated caller left — inert
-documentation under the matcher, kept as a header surface (header edits are
-interventions; sweep #5 re-verified the apex-coverage matcher semantics this
-rests on). **The network floor is census-pinned (sweep #6)**: the census
+explicit `@connect subtitlecat` line (added `004bd6e` as a per-domain
+pre-approval, inert under the umbrella once the subtitle ingest covered every
+host, with no dedicated caller) was removed by user direction: the header
+ships the `*` umbrella alone, the whole host-consent vocabulary the subtitle
+URL ingest needs (header edits are interventions; sweep #5 re-verified the
+apex-coverage matcher semantics this rests on). **The network floor is
+census-pinned (sweep #6)**: the census
 stage derives the src-side counts (one `GM_xmlhttpRequest` relay site, one
 `gmRequestText` consumer = the `loadFromUrl` voucher, zero plain
 `fetch`/XHR/WebSocket/EventSource/`sendBeacon`/`importScripts`, zero
 `.src =`/`srcset`/`createObjectURL` and script/iframe/img/track/link element
 creation — closing the DOM-shaped channels the API can never grant — plus the
 one `file.text()` drop-ingest read), and the bundle stage pins the header
-half (exactly 2 `@connect` lines with the `*` umbrella among them; exactly 1
+half (exactly 1 `@connect` line, the `*` umbrella; exactly 1
 `@resource` — pfStyle is the one manager-fetched asset).
 
 **Sweep #7 record (manager floor, premise-level, all verified against
@@ -3975,7 +3977,7 @@ stop at the first failure:
    artifact shape validation (header fields, IIFE shape, css companion) and
    the manager-contract pins: the exclusion list only ever rides the strict
    `@exclude-match` surface, `@downloadURL` stays present for the updater,
-   exactly the 2 `@connect` lines ship with the `*` umbrella among them (the
+   exactly 1 `@connect` line ships, the `*` umbrella (the
    census's network block's header half — a dropped umbrella kills every
    user-supplied subtitle URL against CORS with no error a user could act
    on), exactly 1 `@resource` ships (pfStyle; a second resource is new

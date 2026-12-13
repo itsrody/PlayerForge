@@ -45,10 +45,9 @@ if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(PACKAGE_VERSION)) {
 // on MV3 - MV3 changes how the manager registers the content script (host
 // permissions + a service-worker relay), not the userscript-facing API. The
 // @connect entries become optional host permissions the manager requests at
-// install; the `*` umbrella plus the subtitlecat pre-approval keep the one
-// network egress family (user-supplied subtitle URLs) working. @resource
-// pfStyle is fetched by the manager and served through GM_getResourceText on
-// both manifest versions.
+// install; the `*` umbrella keeps the one network egress family (user-supplied
+// subtitle URLs) working. @resource pfStyle is fetched by the manager and
+// served through GM_getResourceText on both manifest versions.
 const banner = `// ==UserScript==
 // @name         PlayerForge
 // @namespace    https://github.com/PlayerForge
@@ -96,7 +95,6 @@ const banner = `// ==UserScript==
 // @grant        GM_getResourceText
 // @grant        GM_xmlhttpRequest
 // @connect      *
-// @connect      https://www.subtitlecat.com
 // @resource     pfStyle https://raw.githubusercontent.com/itsrody/PlayerForge/chromium/dist/playerforge.css
 // @run-at       document-start
 // The updater surface: VM's updater polls @downloadURL and compares @version

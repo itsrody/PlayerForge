@@ -74,15 +74,17 @@ export async function run() {
     // (one manager relay, one consumer); this pins the header half those rows
     // voucher. The `*` umbrella is what user-supplied subtitle URLs load
     // under - dropping it kills every URL ingest against CORS with no error
-    // a user could act on. The subtitlecat line is documented-inert (it
-    // predates the umbrella, has no dedicated caller) and kept as a header
-    // surface; the pfStyle resource is the one manager-fetched asset - a
-    // second @resource is new manager-lifecycle egress joining silently.
+    // a user could act on. No per-domain @connect entry ships: the umbrella is
+    // the whole pre-approval vocabulary, and a second line would be a new
+    // host-consent surface (the retired subtitlecat entry was exactly that,
+    // inert under the umbrella with no dedicated caller). The pfStyle resource
+    // is the one manager-fetched asset - a second @resource is new
+    // manager-lifecycle egress joining silently.
     const connects = [...source.matchAll(/^\/\/\s*@connect\s+(\S+)$/gm)].map((m) => m[1]);
-    if (connects.length !== 2 || !connects.includes("*")) {
+    if (connects.length !== 1 || connects[0] !== "*") {
       fails.push({
         name: "connect surface",
-        note: `@connect lines=${connects.length} (${connects.join(", ")}) - expected exactly the * umbrella + the documented-inert subtitlecat entry`
+        note: `@connect lines=${connects.length} (${connects.join(", ")}) - expected exactly the * umbrella alone`
       });
     }
     const resources = [...source.matchAll(/^\/\/\s*@resource\s+(\S+)/gm)].length;
