@@ -971,7 +971,6 @@ class ShellActions {
 
   #swipeStart(detail) {
     if (directionOf(detail, SWIPE_DIRECTIONS) === "down") {
-      gestureHaptic("swipe");
       this.#shell.toast({
         icon: "fs-exiting",
         text: "Exiting Fullscreen",
@@ -986,6 +985,9 @@ class ShellActions {
       return;
     }
     if (finiteOr(detailOf(detail)?.distance, 0) > TUNING.gestures.swipeExitMinPx) {
+      // The confirm tick belongs to the commit, not the start: a down swipe
+      // that falls under swipeExitMinPx cancels back and never exits.
+      gestureHaptic("swipe");
       this.#view.exitFill(false);
       shell.toastFlash("fs-exit", "Fullscreen Exited", "fs");
       shell.exitFullscreen();

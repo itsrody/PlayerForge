@@ -20,6 +20,7 @@ const SETTINGS_PREFIX = "settings";
 export const SETTING_KEYS = Object.freeze({
   stepSeek: "controller.stepSeek",
   hotkeys: "gestures.hotkeys",
+  haptics: "gestures.haptics",
   edgeToEdge: "fullscreen.edgeToEdge",
   // Subtitle drives ride raw config handles (getConfigValue/setConfigValue on
   // the dotted path, no schema defaults): the subtitle module owns their
@@ -70,7 +71,7 @@ export const SETTINGS_SCHEMA = [
   },
   ...GESTURE_TOGGLES,
   {
-    key: "gestures.haptics",
+    key: SETTING_KEYS.haptics,
     type: "bool",
     label: "Haptic Feedback",
     default: true,

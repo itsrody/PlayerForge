@@ -1373,18 +1373,16 @@ iframes, same-origin and cross-origin:
   `SubtitlesSection` (panel UI).
 - **chrome/** — `config.js` (state: `SETTINGS_SCHEMA`, `getSetting`,
   `onSettingsChanged`, `SETTING_KEYS`, cross-tab live-reload cache;
-  `SETTING_KEYS` is the ONE key-vocabulary table — the four machine-read
-  root handles plus the `subtitles` group the subtitle state machines ride
-  through raw-config handles, and the key-census sweep proved the handle
-  discipline: every `getSetting`/`setSetting` site passes a table handle
-  (`SETTING_KEYS.*`, `definition.key` from the schema,
-  `GESTURES.*.setting`/`SETTING_KEYS.hotkeys` in INPUT_ACTIONS) — with one
-  live exception, the Chromium-only haptics gate: its schema row spells
-  `"gestures.haptics"` literally (as every schema row spells its own key at
-  its definition) and `haptics.js` reads that same literal through
-  `getSetting("gestures.haptics")`, the tree's one raw-string consumer read,
-  a known deviation the haptics hygiene pass tightens to a `SETTING_KEYS`
-  handle. The other dotted families of the configs doc each keep
+  `SETTING_KEYS` is the ONE key-vocabulary table — the machine-read root
+  handles (`stepSeek`, `hotkeys`, `haptics`, `edgeToEdge`) plus the
+  `subtitles` group the subtitle state machines ride through raw-config
+  handles, and the key-census sweep proved the handle discipline: every
+  `getSetting`/`setSetting` site passes a table handle (`SETTING_KEYS.*`,
+  `definition.key` from the schema,
+  `GESTURES.*.setting`/`SETTING_KEYS.hotkeys` in INPUT_ACTIONS), with the
+  schema rows spelling their own key exactly once at their definition (the
+  haptics row names `SETTING_KEYS.haptics` and its consumer reads the same
+  handle). The other dotted families of the configs doc each keep
   exactly one spell site derived from their own source table (the real
   source-table-law claim; this rewords the formerly over-broad "no second
   table spells a dotted key"): `settings.<row>`
@@ -1530,7 +1528,7 @@ _subtype or data shape_, never by feature-share:
 - Wiring/lifecycle-only files absorbed into their single consumer (`guard`,
   `lifecycle`, `time`, `viewport`, `probe`, `menus`). Haptics is NOT in this
   list: the Firefox era absorbed it (Gecko owns vibration), but the Chromium
-  port brought `haptics.js` back as a live 50-line module — one of the 24.
+  port brought `haptics.js` back as a live small module — one of the 24.
 - Data-shape splits keep honest names: `sdk.js` split into `detection.js`
   (identity engine, import-free) + `discovery.js` (presence machinery);
   `context.js` split `domains.js` primitives later folded into `page.js`.
@@ -3945,7 +3943,7 @@ stop at the first failure:
    why-docstring: a red row is answered by updating the gate's expect **and**
    the AGENTS.md census in the same commit, with the change's why — never by
    bumping the number alone. The error-path A→Z sweep classified every
-   throw/catch under comment-stripped src (5 throws, 34 catches) into
+   throw/catch under comment-stripped src (5 throws, 33 catches) into
    eight named classes, each with its why: **throw-through** (media's
    PiP rethrow non-benign after the AbortError/NotAllowedError filter —
    its one caller presents the failure; media.play's non-benign arm moved
