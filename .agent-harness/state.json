@@ -1,0 +1,158 @@
+{
+  "schema": "agent-harness/state.v1",
+  "goal": "Improve check/ (the repo's testing tool) for resilience and diagnostics with a playwright-pro quality lens, without migrating to Playwright and without touching src/, dist/, the check/run.mjs gate contract, or census expect values.",
+  "iteration": 4,
+  "max_loop_iterations": 12,
+  "max_attempts_per_task": 3,
+  "active_task": null,
+  "tasks": {
+    "T1": {
+      "status": "verified",
+      "attempts": 1,
+      "verifications": [
+        {
+          "at": "2026-12-13",
+          "method": "temporary throwing case (check/browser/cases/aaa-t1-probe.mjs, throws after a full boot) run through `node check/run.mjs browser`",
+          "result": "pass",
+          "evidence": [
+            "exactly one contained FAIL row: `case did not run aaa-t1-probe.mjs — synthetic T1 probe failure [capture: check/.tmp/last-failure.png + last-failure.json]`",
+            "all 14 real cases still ran and reported (14 GM usage audit rows present, alphabetical order after the probe)",
+            "browser rows 265 = 264 baseline browser rows + 1 probe row; no baseline row vanished",
+            "gate ended `gate failed` (correct non-zero verdict for a red row), outer abort path untouched",
+            "artifact: check/.tmp/t1-probe.log; probe case removed before verification runs"
+          ]
+        },
+        {
+          "at": "2026-12-13",
+          "method": "3 consecutive all-green full-battery runs (`npm test`) on the landed tree",
+          "result": "pass",
+          "evidence": [
+            "run 1: all checks passed (0 skipped) in 110.1s — check/.tmp/t1-green-1.log",
+            "run 2: all checks passed (0 skipped) in 110.1s — check/.tmp/t1-green-2.log",
+            "run 3: all checks passed (0 skipped) in 110.2s — check/.tmp/t1-green-3.log",
+            "exit 0 on each run; 296 total rows unchanged, 0 FAIL / 0 skipped"
+          ]
+        }
+      ]
+    },
+    "T2": {
+      "status": "verified",
+      "attempts": 1,
+      "verifications": [
+        {
+          "at": "2026-12-13",
+          "method": "independent probe check/.tmp/t2-probe.mjs on the real driver + real Chrome (fixture server, fast-flip cadence, timeout messages, throwing-probe retry, frame chain)",
+          "result": "pass",
+          "evidence": [
+            "11/11 probe rows passed",
+            "fast flip resolved with tick gaps 23,33,44,43,45,46 - first hop below the old fixed 40ms, later hops at the ceiling",
+            "timeout message byte-identical: `timeout after 500ms - last=false` (elapsed 517ms)",
+            "frame timeout byte-identical: `frame timeout after 400ms (path [0]) - last=false` (elapsed 448ms)",
+            "throwing probe retried then resolved (3rd attempt), frame path break still surfaced through the retry tolerance"
+          ]
+        },
+        {
+          "at": "2026-12-13",
+          "method": "3 consecutive all-green full-battery runs (`npm test`) on the landed tree",
+          "result": "pass",
+          "evidence": [
+            "run 1: all checks passed (0 skipped) in 108.0s - check/.tmp/t2-green-1.log",
+            "run 2: all checks passed (0 skipped) in 108.0s - check/.tmp/t2-green-2.log",
+            "run 3: all checks passed (0 skipped) in 107.9s - check/.tmp/t2-green-3.log",
+            "exit 0 on each run; 296 total rows unchanged, 0 FAIL / 0 skipped"
+          ]
+        }
+      ]
+    },
+    "T3": {
+      "status": "verified",
+      "attempts": 1,
+      "verifications": [
+        {
+          "at": "2026-12-13",
+          "method": "independent probe check/.tmp/t3-probe.mjs on the real driver + real Chrome (late landing, never-land retry/throw, null URL, query-noise fast path, launch convergence, real navigations)",
+          "result": "pass",
+          "evidence": [
+            "7/7 probe rows passed, exit 0 - check/.tmp/t3-probe.log",
+            "A1 late landing returns early without retry: elapsed=82ms gets=1 urlReads=3",
+            "A2 never lands: one retry then exact throw (elapsed=412ms gets=2, message byte-identical to the recorded contract)",
+            "A3 null URL read silent no-op; A4 query-noise same-document fast path",
+            "B1 real launch responsive, 1 tab, no hygiene closure (753ms); B2 landing 27ms; B3 second navigation 16ms"
+          ]
+        },
+        {
+          "at": "2026-12-13",
+          "method": "3 consecutive all-green full-battery runs (`npm test`) on the landed tree",
+          "result": "pass",
+          "evidence": [
+            "run 1: all checks passed (0 skipped) in 108.2s; 296 rows - check/.tmp/t3-green-1.log",
+            "run 2: all checks passed (0 skipped) in 108.2s; 296 rows - check/.tmp/t3-green-2.log",
+            "run 3: all checks passed (0 skipped) in 107.8s; 296 rows - check/.tmp/t3-green-3.log",
+            "exit 0 on each run; 0 FAIL / 0 skipped"
+          ]
+        }
+      ]
+    },
+    "T4": {
+      "status": "verified",
+      "attempts": 1,
+      "verifications": [
+        {
+          "at": "2026-12-13",
+          "method": "independent probe check/.tmp/t4-probe.mjs on the real gate (abort path with dist parked, unwritable report path, full success run)",
+          "result": "pass",
+          "evidence": [
+            "18/18 probe rows passed, exit 0 - check/.tmp/t4-probe.log",
+            "A: dist missing -> {rows,ok} contract only, ok:false, one `browser gate aborted` fail row; report still written with schema playerforge/check-browser-report.v1, version from package.json, counts {total:1,fail:1,pass:0}, totalMs 1233, rows projected exactly",
+            "B: report path made unwritable (directory at file path) -> run does not throw, verdict stays ok:false, console line `report write failed (verdict unchanged): EISDIR ...`, no file left behind",
+            "C: full success run -> ok:true, 264 rows all pass, contract {rows,ok,totalMs}, report counts {total:264,pass:264,fail:0}, rows byte-match returned rows, binary statuses, real 56KB file"
+          ]
+        },
+        {
+          "at": "2026-12-13",
+          "method": "3 consecutive all-green full-battery runs (`npm test`) on the landed tree, each followed by check/.tmp/t4-validate.mjs comparing check/.tmp/browser-report.json against the printed browser log rows",
+          "result": "pass",
+          "evidence": [
+            "run 1: all checks passed (0 skipped) in 108.2s; 264 browser rows agree, ok=true, totalMs=106778 - check/.tmp/t4-green-1.log",
+            "run 2: all checks passed (0 skipped) in 108.0s; 264 browser rows agree, ok=true, totalMs=106652 - check/.tmp/t4-green-2.log",
+            "run 3: all checks passed (0 skipped) in 108.0s; 264 browser rows agree, ok=true, totalMs=106780 - check/.tmp/t4-green-3.log",
+            "exit 0 on each run; 296 total rows, 0 FAIL / 0 skipped; report totalMs tracks the browser gate time each run"
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "iteration": 0,
+      "event": "baseline",
+      "detail": "untouched tree: `npm test` all green, 296 rows, 0 skipped, 109.8s (check/.tmp/baseline.log; browser stage 264 rows)"
+    },
+    {
+      "iteration": 1,
+      "event": "T1 landed",
+      "detail": "check/stages/browser.mjs per-case try/catch: one throwing case yields one contained fail row + snapshot and later cases keep reporting; outer catch preserved for fatal launch/teardown failure"
+    },
+    {
+      "iteration": 1,
+      "event": "T2 landed",
+      "detail": "check/lib/driver.mjs waitFor + waitForFrame: bounded adaptive backoff (20ms start, x1.5 up to the caller ceiling) with timeout messages, retry tolerance, frame re-entry byte-identical"
+    },
+    {
+      "iteration": 2,
+      "event": "T2 verified",
+      "detail": "11/11 probe rows + 3 consecutive green full batteries (108.0/108.0/107.9s); T3 active"
+    },
+    {
+      "iteration": 3,
+      "event": "T3 verified",
+      "detail": "7/7 probe rows (late landing 82ms/1 get, never-land 412ms/2 gets + exact throw, real launch 753ms/1 tab) + 3 consecutive green full batteries (108.2/108.2/107.8s, 296 rows); T4 active"
+    },
+    {
+      "iteration": 4,
+      "event": "T4 verified; loop closed",
+      "detail": "18/18 probe rows (abort path writes report, unwritable path logs and keeps verdict, success path rows byte-match) + 3 consecutive green full batteries (108.2/108.0/108.0s) each validated report-vs-log (264 rows agree, ok=true); all four tasks verified, no escalations; awaiting explicit commit direction"
+    }
+  ],
+  "escalations": []
+}

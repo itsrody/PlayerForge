@@ -1,0 +1,17 @@
+{
+  "schema": "agent-harness/manifest.v1",
+  "domain": "engineering",
+  "skill_count": 0,
+  "loop_defaults": {
+    "max_attempts_per_task": 3,
+    "max_loop_iterations": 12,
+    "escalate_on": [
+      "attempts_exhausted",
+      "verifier_red_after_retries",
+      "ambiguous_failure",
+      "no_touch_boundary_crossed",
+      "unexpected_row_count_change"
+    ]
+  },
+  "skills": []
+}

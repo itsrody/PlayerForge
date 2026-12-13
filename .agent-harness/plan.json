@@ -1,0 +1,76 @@
+{
+  "goal": "Improve check/ (the repo's testing tool) for resilience and diagnostics with a playwright-pro quality lens, without migrating to Playwright and without touching src/, dist/, the check/run.mjs gate contract, or census expect values.",
+  "done_definition": "npm test exits 0 on 2-3 consecutive full-battery runs with the improved check/ tree as the diff under test.",
+  "boundaries": {
+    "writable": ["check/lib/", "check/stages/", "check/browser/cases/", "check/perf-trace.mjs", ".agent-harness/"],
+    "no_touch": ["src/", "dist/", "check/run.mjs gate order + exit contract", "check/stages/census.mjs recorded expect values"],
+    "rules": [
+      "never force a row green",
+      "an edited gate is judged by untouched gates plus independent probes, never self-adjudicated",
+      "check/.tmp artifacts stay uncommitted",
+      "no commit or push until an explicit user direction"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Per-case isolation in the browser gate",
+      "why": "One throwing case (or a boot that never attaches) currently aborts the whole ~110s gate via the outer catch, hiding every later case's signal. Contained failures keep the run informative, matching the isolation rule of the quality lens.",
+      "files": ["check/stages/browser.mjs"],
+      "verifier": {
+        "kind": "mixed",
+        "checks": [
+          "node check/run.mjs browser with a temporary injected throwing case under check/browser/cases: the bad case reports a fail row and every later case still runs and reports",
+          "full battery: npm test exits 0 on 2-3 consecutive runs, row count unchanged on the green tree"
+        ]
+      },
+      "status": "verified",
+      "attempts": 1
+    },
+    {
+      "id": "T2",
+      "title": "Adaptive wait polling in driver waitFor/waitForFrame",
+      "why": "Flat 40ms polling adds avoidable latency for fast conditions and burns a full interval per observation for slow ones. A bounded backoff keeps web-first/condition-based waiting while polling early and rare. Semantics (timeout throw, frame re-entry, error tolerance) stay byte-identical.",
+      "files": ["check/lib/driver.mjs"],
+      "verifier": {
+        "kind": "mixed",
+        "checks": [
+          "node probe with a fake driver: fast condition returns well under the flat-interval latency, timeout still throws its message, failed evaluations still retry, frame path restores default content",
+          "full battery: npm test exits 0 on 2-3 consecutive runs"
+        ]
+      },
+      "status": "verified",
+      "attempts": 1
+    },
+    {
+      "id": "T3",
+      "title": "Condition-based landing and launch waits in driver",
+      "why": "navigate() sleeps a fixed 400ms before its one retry, and launch polls a fixed 250/200ms cadence. Replacing fixed sleeps with condition reads (document.readyState / URL whitelist poll) removes arbitrary wall-clock waits the quality lens flags, while keeping the exact retry and sentinel contract.",
+      "files": ["check/lib/driver.mjs"],
+      "verifier": {
+        "kind": "mixed",
+        "checks": [
+          "node probe with a fake driver: a stuck-first navigate retries and lands, a good navigate performs no fixed sleep, the responsive-sentinel path converges",
+          "full battery: npm test exits 0 on 2-3 consecutive runs"
+        ]
+      },
+      "status": "verified",
+      "attempts": 1
+    },
+    {
+      "id": "T4",
+      "title": "Durable browser-run report artifact",
+      "why": "Failure forensics exist but a passing run leaves no machine-readable record of rows and timings. Writing check/.tmp/browser-report.json every run makes regressions and flakes diffable without touching the gate contract (run.mjs still consumes rows/ok only).",
+      "files": ["check/stages/browser.mjs"],
+      "verifier": {
+        "kind": "mixed",
+        "checks": [
+          "after npm test, check/.tmp/browser-report.json parses and its rows match the printed rows (count and statuses)",
+          "full battery: npm test exits 0 on 2-3 consecutive runs"
+        ]
+      },
+      "status": "verified",
+      "attempts": 1
+    }
+  ]
+}
