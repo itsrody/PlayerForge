@@ -73,6 +73,12 @@ every tap and drag to the host page natively):
 | Double-tap         | Fullscreen | Screen edges skip ±1 step; center play/pause         |
 | Two-finger pinch   | Fullscreen | Pinch out to fill edge-to-edge; pinch in to release  |
 
+**Haptic feedback** (Android). On devices with a vibrator, a committed gesture
+latches with a short confirm pulse — the speed-up hold, a scrub, a fullscreen
+double-tap, the swipe-down fullscreen exit, and pinch-to-fill. It is a tick,
+not a notification; it stays silent when Haptic Feedback is off or the system
+asks for reduced motion.
+
 **Hotkeys** (all on a single toggle):
 
 | Key        | Action                                |
@@ -89,7 +95,8 @@ a video is actually playable, so page shortcuts keep working when playback has
 ended.
 
 **In-player settings panel** (`S`, or from the shell surface): skip step size
-(5/10/15 s), hotkeys on/off, per-gesture toggles and edge-to-edge fullscreen.
+(5/10/15 s), hotkeys on/off, per-gesture toggles, haptic feedback (Android) and
+edge-to-edge fullscreen.
 The panel lays itself out automatically: it compresses on small touch stages
 and scales up on large players, with no size setting to manage. Settings live
 in your browser via the userscript manager's storage and sync live across

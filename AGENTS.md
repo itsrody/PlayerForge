@@ -26,19 +26,24 @@ with extensions support).
   (Chromium reference engine, now 159 stable); the product targets any
   Chromium 158+ browser that supports userscript managers on the platform
 - This branch (`chromium`, forked from the Firefox-161 head that shipped
-  until Dec 2026) retargets the engine, not the architecture: same 23 modules,
-  same planes, same conventions. The Chromium deltas are premise-level and
-  recorded in the port record at the end of this section.
+  until Dec 2026) retargets the engine, not the architecture: the same planes,
+  the same conventions, and the Chromium deltas are premise-level and
+  recorded in the port record at the end of this section. Module count is 24:
+  the port kept the Firefox head's 23 and the Chromium-only haptics module
+  rejoined the tree (the Firefox era had dropped it because Gecko owns
+  vibration; `navigator.vibrate` is real on Chromium Android and a desktop
+  no-op).
 - Features: pointer/keyboard gestures, hotkeys, progress resume, watch
   history, subtitles (.srt/.vtt with per-cue placement, per-entry sync
   offset, URL/file restore), color filters with presets, fullscreen
-  pinch-to-fill fill/fit, in-player settings panel, toasts, extensible
+  pinch-to-fill fill/fit, haptic feedback on committed gesture latches
+  (Android Vibration API), in-player settings panel, toasts, extensible
   shell surface
 - Not a general browser tool: ad-heavy hosts and player platforms are
   excluded in the header (YouTube, Vimeo, Netflix, streams, socials…), and
   `entry.js` keeps a runtime skip list above that.
 
-**Repo shape (23 source modules, ~15k LOC):**
+**Repo shape (24 source modules, ~16k LOC):**
 
 ```
 src/
@@ -46,7 +51,7 @@ src/
   kernel/  (4)        contract, detection, discovery, kernel orchestrator
   shared/  (5)        core, runtime, dom, page, store — the data planes
   shell/   (14)       shell, media, resume, filter, forge+actions,
-                      subtitles(2), chrome(5 + styles.css)
+                      subtitles(2), chrome(6 + styles.css)
 check/                the one testing tool (see §7)
 dist/                 generated, not the review target
 esbuild.config.mjs    single build: IIFE userscript + css resource
@@ -250,7 +255,9 @@ further machine-enforceable invariant — the check's artifact is this record
 **The Brave/Chromium port (Dec 2026, user direction "port to Brave, same
 architecture, Chromium floor 158+, Violentmonkey MV3 2.50"; branch
 `chromium` forked at the Firefox-161 head `08279a3`).** The engine moved,
-the architecture did not: all 23 modules, every plane boundary, the source-table
+the architecture did not: the port carried the Firefox head's 23 modules
+verbatim and the Chromium-only haptics module rejoined the tree (24 today),
+every plane boundary, the source-table
 law, the census set and the battery shape are the Firefox tree's. What the port
 re-derived is the **engine and manager floor**, and every re-derived premise is
 recorded here with its probe artifact (uncommitted per sweep convention, under
@@ -1371,8 +1378,13 @@ iframes, same-origin and cross-origin:
   through raw-config handles, and the key-census sweep proved the handle
   discipline: every `getSetting`/`setSetting` site passes a table handle
   (`SETTING_KEYS.*`, `definition.key` from the schema,
-  `GESTURES.*.setting`/`SETTING_KEYS.hotkeys` in INPUT_ACTIONS) — zero
-  raw strings. The other dotted families of the configs doc each keep
+  `GESTURES.*.setting`/`SETTING_KEYS.hotkeys` in INPUT_ACTIONS) — with one
+  live exception, the Chromium-only haptics gate: its schema row spells
+  `"gestures.haptics"` literally (as every schema row spells its own key at
+  its definition) and `haptics.js` reads that same literal through
+  `getSetting("gestures.haptics")`, the tree's one raw-string consumer read,
+  a known deviation the haptics hygiene pass tightens to a `SETTING_KEYS`
+  handle. The other dotted families of the configs doc each keep
   exactly one spell site derived from their own source table (the real
   source-table-law claim; this rewords the formerly over-broad "no second
   table spells a dotted key"): `settings.<row>`
@@ -1408,11 +1420,15 @@ iframes, same-origin and cross-origin:
   eviction defense; the old watchdog is retired; named for its primary
   verb `mountShell` — the file was `inject.js` before the shell-mount
   adoption), `toast.js` (`ToastManager`,
-  pooled custom element), `panel.js`
-  (the sheet holds no layout state: compact layout and the panel scale are
-  both fully automatic in the style pipeline — the stage container query
-  lights the compact bus and the scale ladder, §6/§4), **styles.css** (the
-  HUD — §6; the section labels carry the `text-box-trim` cap rule).
+  pooled custom element), `haptics.js` (the Android Vibration API gate: one
+  `gestureHaptic(latch)` entry the action layer fires at its committed
+  gesture latches, with a per-latch pulse table, the `gestures.haptics`
+  setting plus the `prefers-reduced-motion: reduce` posture as gates, and
+  `navigator.vibrate` presence-gated so desktop/fine-pointer realms are a
+  no-op), **styles.css** (the HUD — §6; the sheet holds no layout state —
+  compact layout and the panel scale are both fully automatic in the style
+  pipeline, the stage container query lighting the compact bus and the scale
+  ladder, §6/§4; the section labels carry the `text-box-trim` cap rule).
 
   **Sweep #9 record (chrome/ A→Z, audit-clean).** The three small modules
   read front-to-back with no src gap:
@@ -1488,7 +1504,10 @@ behavior unchanged by gates. This is the reason for every convention in §5.
 applicability audit, landed the still-current rules (§6), then retired the
 accessibility honors it discovered: the HUD now renders and animates uniformly
 (no cpu-tier detection, no reduced-transparency/motion/contrast branches — the
-collapse machinery went to `--pf-surface`-style flat tints and then away).
+collapse machinery went to `--pf-surface`-style flat tints and then away). The
+one surviving `prefers-reduced-motion` read is behavioral, not visual: the
+Chromium-only `haptics.js` silences vibration under `reduce`, carrying the same
+a11y posture in the haptic lane the CSS motion honors in the paint lane.
 
 **Vocabulary unification.** Key vocabularies collapsed onto single sources:
 one gesture registry; `BRIDGE_MSG_PREFIX` for all bridge message types;
@@ -1509,7 +1528,9 @@ each round found the duplicated ownership in a layer and owned it.
 45 modules to the current 24 with these absorbed/merged shapes, always by
 _subtype or data shape_, never by feature-share:
 - Wiring/lifecycle-only files absorbed into their single consumer (`guard`,
-  `lifecycle`, `time`, `viewport`, `haptics`, `probe`, `menus`).
+  `lifecycle`, `time`, `viewport`, `probe`, `menus`). Haptics is NOT in this
+  list: the Firefox era absorbed it (Gecko owns vibration), but the Chromium
+  port brought `haptics.js` back as a live 50-line module — one of the 24.
 - Data-shape splits keep honest names: `sdk.js` split into `detection.js`
   (identity engine, import-free) + `discovery.js` (presence machinery);
   `context.js` split `domains.js` primitives later folded into `page.js`.
